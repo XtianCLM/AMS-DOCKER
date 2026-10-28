@@ -72,12 +72,6 @@ export const MENU_SECTIONS: MenuSection[] = [
         icon: Repeat,
         permission: "REASSIGNMENT_VIEW",
       },
-      {
-        label: "Agent Transaction",
-        path: "/Transaction",
-        icon: CreditCard,
-        permission: "TRANSACTION_VIEW",
-      },
 
       {
         label: "Agent Promotions",
@@ -87,4 +81,22 @@ export const MENU_SECTIONS: MenuSection[] = [
       }
     ],
   },
+  {
+    title: "Transactions",
+    items:[
+        {
+          label: "Agent Transaction",
+          path: "/Transaction",
+          icon: CreditCard,
+          permission: "TRANSACTION_VIEW",
+        },
+        {
+          label: "Credit Releasing",
+          path: "/CreditReleasing",
+          icon: CreditCard,
+          permission: "REPORT_VIEW",
+        }
+    
+    ]
+  }
 ];

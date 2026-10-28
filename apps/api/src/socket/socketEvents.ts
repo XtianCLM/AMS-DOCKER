@@ -47,6 +47,14 @@ export const registerSocketEvents = (io: Server) => {
       }
     );
 
+    socket.on("join-admin-credit-releasing-room", () => {
+      socket.join("admin:credit-releasing");
+
+      console.log(
+        "Admin joined room: admin:credit-releasing"
+      );
+    });
+
     socket.on("disconnect", () => {
       console.log("Client disconnected:", socket.id);
     });

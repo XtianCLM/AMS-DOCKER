@@ -777,7 +777,7 @@ export default function BodDashboard() {
 
               {/* EXPORT */}
 
-              <button
+              {/* <button
                 type="button"
                 onClick={
                   handleExportReport
@@ -808,7 +808,7 @@ export default function BodDashboard() {
 
                 Export Report
 
-              </button>
+              </button> */}
 
             </div>
 

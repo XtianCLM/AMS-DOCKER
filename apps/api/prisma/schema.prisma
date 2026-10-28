@@ -44,6 +44,8 @@ model User{
 
   agentRecoPromotion AgentRecomForPromotion[]
 
+  processedCreditReleases AgentCreditRelease[] @relation("CreditReleaseProcessedBy")
+
   createdAssemblies AssemblyAnnouncement[] @relation("AssemblyCreatedBy")
 
   processedCommissionScans CommissionScan[]@relation("ProcessedCommissionScan")
@@ -444,6 +446,8 @@ model Agent {
 
   agentRecoPromotion AgentRecomForPromotion[]
 
+  creditReleases AgentCreditRelease[]
+
   reactivationApprovals AgentReactivationApproval[] @relation("AgentReactivationApprovals")
 
   notifications      AgentNotification[]
@@ -719,6 +723,45 @@ model AgentWithdrawalLedger {
 
   description String?
   createdAt DateTime @default(now())
+}
+
+
+model AgentCreditRelease {
+  id String @id @default(uuid())
+
+  agentId String
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  agentName String @db.VarChar(150)
+
+  releasedCredit Int
+
+  receiptImg String @db.Text
+
+  processedById Int
+  processedBy User @relation("CreditReleaseProcessedBy", fields: [processedById], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([agentId])
+  @@index([processedById])
+  @@map("agent_credit_releases")
+}
+
+
+model CreditReleaseToken {
+  id             String    @id @default(uuid())
+  tokenHash      String    @unique
+  agentId        String
+  releasedCredit Int
+  processedById  Int
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([agentId])
+  @@map("credit_release_tokens")
 }
 
 model AgentReactivationApproval {

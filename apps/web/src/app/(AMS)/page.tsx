@@ -711,9 +711,31 @@ export default function ClientsPage() {
                   </td>
 
                   <td className="text-left px-6 py-4 font-semibold">
-                    {
-                      client.createdAt
-                    }
+                    <div className="flex flex-col gap-1">
+                      <span className="text-sm font-semibold text-neutralPrimary">
+                        {new Date(client.createdAt).toLocaleDateString(
+                          "en-PH",
+                          {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                            timeZone: "Asia/Manila",
+                          }
+                        )}
+                      </span>
+
+                      <span className="text-xs font-medium text-neutralPrimary">
+                        {new Date(client.createdAt).toLocaleTimeString(
+                          "en-PH",
+                          {
+                            hour: "numeric",
+                            minute: "2-digit",
+                            hour12: true,
+                            timeZone: "Asia/Manila",
+                          }
+                        )}
+                      </span>
+                    </div>
                   </td>
 
                   <td className="text-left px-6 py-4 font-semibold">

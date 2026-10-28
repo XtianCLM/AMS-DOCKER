@@ -847,21 +847,34 @@ export default function AgentDetailsPage() {
                                 odd:bg-neutralLight
                               "
                             >
-                              {/* DATE */}
-                              <td className="text-left px-6 py-4 font-semibold">
-                                <div className="flex flex-col">
-                                  <span>
-                                    {new Date(
-                                      transaction.createdAt
-                                    ).toLocaleDateString()}
-                                  </span>
-                                  <span className="text-xs text-neutralPrimary">
-                                    {new Date(
-                                      transaction.createdAt
-                                    ).toLocaleTimeString()}
-                                  </span>
-                                </div>
-                              </td>
+                           {/* DATE */}
+                          <td className="text-left px-6 py-4 font-semibold">
+                            <div className="flex flex-col gap-1">
+                              <span className="text-sm font-semibold text-mainPrimary">
+                                {new Date(transaction.createdAt).toLocaleDateString(
+                                  "en-PH",
+                                  {
+                                    year: "numeric",
+                                    month: "short",
+                                    day: "numeric",
+                                    timeZone: "Asia/Manila",
+                                  }
+                                )}
+                              </span>
+
+                              <span className="text-xs font-medium text-neutralPrimary">
+                                {new Date(transaction.createdAt).toLocaleTimeString(
+                                  "en-PH",
+                                  {
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                    hour12: true,
+                                    timeZone: "Asia/Manila",
+                                  }
+                                )}
+                              </span>
+                            </div>
+                          </td>
                               {/* TYPE */}
                               <td className="text-left px-6 py-4">
                                 <div

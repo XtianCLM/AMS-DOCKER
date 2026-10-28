@@ -803,12 +803,33 @@ const handleConfirmL3ToL2Promotion =
                     >
                       {/* DATE */}
 
-                      <td className="px-custom-24 py-custom-16">
-                        {new Date(
-                          recommendation
-                            .createdAt
-                        ).toLocaleString()}
-                      </td>
+                    <td className="px-custom-24 py-custom-16">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-sm font-semibold text-neutralPrimary">
+                          {new Date(recommendation.createdAt).toLocaleDateString(
+                            "en-PH",
+                            {
+                              year: "numeric",
+                              month: "short",
+                              day: "numeric",
+                              timeZone: "Asia/Manila",
+                            }
+                          )}
+                        </span>
+
+                        <span className="text-xs font-medium text-neutralPrimary">
+                          {new Date(recommendation.createdAt).toLocaleTimeString(
+                            "en-PH",
+                            {
+                              hour: "numeric",
+                              minute: "2-digit",
+                              hour12: true,
+                              timeZone: "Asia/Manila",
+                            }
+                          )}
+                        </span>
+                      </div>
+                    </td>
 
                       {/* AGENT */}
 

@@ -142,11 +142,11 @@ function AgentTable({
             </th>
           ))}
 
-          {showActions && (
+          {/* {showActions && (
             <th className="px-custom-16 py-custom-16 text-left text-sm font-semibold text-mainPrimary">
               Actions
             </th>
-          )}
+          )} */}
         </tr>
       </thead>
 
@@ -202,7 +202,7 @@ function AgentTable({
                 {formatMoney(agent.commission)}
               </td>
 
-              {showActions && (
+              {/* {showActions && (
                 <td className="px-custom-16 py-custom-16">
                   <button
                     type="button"
@@ -211,7 +211,7 @@ function AgentTable({
                     View
                   </button>
                 </td>
-              )}
+              )} */}
             </tr>
           ))
         )}

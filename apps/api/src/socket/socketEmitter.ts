@@ -1,6 +1,6 @@
 // src/socket/socketEmitter.ts
 
-import { AdminPromotionRecommendationSocketPayload, AdminReactivationPaymentSocketPayload, AdminReactivationWithdrawSocketPayload, NotificationPayload, ReactivationApprovalSocketBranchPayload, ReactivationApprovalSocketPayload } from "@repo/shared";
+import { AdminPromotionRecommendationSocketPayload, AdminReactivationPaymentSocketPayload, AdminReactivationWithdrawSocketPayload, AgentCreditReleasedSocketPayload, NotificationPayload, ReactivationApprovalSocketBranchPayload, ReactivationApprovalSocketPayload } from "@repo/shared";
 import { getIO } from "./index";
 
 
@@ -85,6 +85,18 @@ export const emitAdminPromotionRecommendation = (
 
   io.to("admin:promotions").emit(
     "admin-promotion-created",
+    payload
+  );
+};
+
+
+export const emitAgentCreditReleased = (
+  payload: AgentCreditReleasedSocketPayload
+) => {
+  const io = getIO();
+
+  io.to("admin:credit-releasing").emit(
+    "agent-credit-released",
     payload
   );
 };

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { useUploadWithdrawalReceipt } from "@/hooks/withdrawal/useWithdrawal";
 import SweetAlert from "@/components/modal/Swal";
+import Image from "next/image";
 
 export default function UploadReceiptPage() {
     const params = useParams();
@@ -153,9 +154,12 @@ export default function UploadReceiptPage() {
                 </label>
 
                 {preview && (
-                    <img
+                    <Image
                         src={preview}
                         alt="Receipt preview"
+                        width={800}
+                        height={600}
+                        unoptimized
                         className="
                             w-full
                             max-h-80
