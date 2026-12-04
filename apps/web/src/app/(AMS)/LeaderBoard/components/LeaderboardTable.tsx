@@ -172,7 +172,7 @@ export default function LeaderboardTable({
                     key={agent.agentId}
                     className="
                         h-20.5
-                        odd:bg-neutralPrimary
+                        odd:bg-neutralLight
                         even:bg-white
                         transition-colors
                         duration-150

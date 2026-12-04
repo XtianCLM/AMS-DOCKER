@@ -122,7 +122,7 @@ export default function LeaderboardContent() {
     };
 
   return (
-    <div className="flex flex-col gap-y-custom-32 bg-red-500">
+    <div className="flex flex-col gap-y-custom-32 ">
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <ModuleHeader
