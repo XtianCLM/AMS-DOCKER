@@ -1,14 +1,22 @@
 import api from "@/lib/axios";
-import type { AgentCreditResponse, CreateCreditReleaseTokenPayload, CreditReleaseTokenData, CreditReleaseTokenInfo, ReleasedCreditFilters, ReleasedCreditResponse, UploadCreditReleaseReceiptPayload, UploadCreditReleaseReceiptResponse } from "@repo/shared";
+import type { AgentCreditResponse, CreateCreditReleaseTokenPayload, CreditReleaseTokenData, CreditReleaseTokenInfo, GetAgentsWithCreditParams, ReleasedCreditFilters, ReleasedCreditLedgerResponse, ReleasedCreditResponse, UploadCreditReleaseReceiptPayload, UploadCreditReleaseReceiptResponse } from "@repo/shared";
 
-export async function getAgentCredits(): Promise<AgentCreditResponse> {
+export async function getAgentCredits({
+  startDate,
+  endDate,
+}: GetAgentsWithCreditParams): Promise<AgentCreditResponse> {
   const res = await api.get<AgentCreditResponse>(
-    "/agent-credits/credit-releasing"
+    "/agent-credits/credit-releasing",
+    {
+      params: {
+        startDate,
+        endDate,
+      },
+    }
   );
 
   return res.data;
 }
-
 
 export async function createCreditReleaseTokenService(
   payload: CreateCreditReleaseTokenPayload
@@ -74,6 +82,19 @@ export async function getReleasedCreditsService(
             filters.endDate || undefined,
         },
       }
+    );
+
+  return response.data;
+}
+
+export async function getReleasedCreditLedgerService(
+  releaseId: string
+) {
+  const response =
+    await api.get<ReleasedCreditLedgerResponse>(
+      `/agent-credits/agent-credit-releases/${encodeURIComponent(
+        releaseId
+      )}/ledger`
     );
 
   return response.data;

@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
-import { createCreditReleaseTokenService, getAgentsWithCreditService, getCreditReleaseTokenService, getReleasedCreditsService, uploadCreditReleaseReceiptService } from "./creditReleasing.service";
+import { createCreditReleaseTokenService, getAgentsWithCreditService, getCreditReleaseTokenService, getReleasedCreditLedgerService, getReleasedCreditsService, uploadCreditReleaseReceiptService } from "./creditReleasing.service";
+import { createCreditReleaseTokenSchema, getAgentsWithCreditSchema } from "@repo/shared";
+
 
 
 export async function getAgentsWithCreditController(
@@ -8,7 +10,33 @@ export async function getAgentsWithCreditController(
   next: NextFunction
 ) {
   try {
-    const agents = await getAgentsWithCreditService();
+    // ==========================================
+    // 1. VALIDATE DATE RANGE
+    // ==========================================
+
+    const parsed = getAgentsWithCreditSchema.safeParse(
+      req.query
+    );
+
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date range.",
+        errors: parsed.error.flatten(),
+      });
+    }
+
+    // ==========================================
+    // 2. FETCH AGENT CREDITS
+    // ==========================================
+
+    const agents = await getAgentsWithCreditService(
+      parsed.data
+    );
+
+    // ==========================================
+    // 3. RETURN RESPONSE
+    // ==========================================
 
     return res.status(200).json({
       success: true,
@@ -26,6 +54,10 @@ export async function createCreditReleaseTokenController(
   next: NextFunction
 ) {
   try {
+    // ==========================================
+    // 1. VALIDATE AUTHENTICATED USER
+    // ==========================================
+
     const processedById = req.user?.id;
 
     if (!processedById) {
@@ -35,25 +67,36 @@ export async function createCreditReleaseTokenController(
       });
     }
 
-    const { agentId, releasedCredit } = req.body;
+    // ==========================================
+    // 2. VALIDATE REQUEST PAYLOAD
+    // ==========================================
 
-    if (
-      typeof agentId !== "string" ||
-      !agentId.trim() ||
-      !Number.isSafeInteger(releasedCredit) ||
-      releasedCredit <= 0
-    ) {
+    const parsed =
+      createCreditReleaseTokenSchema.safeParse(
+        req.body
+      );
+
+    if (!parsed.success) {
       return res.status(400).json({
         success: false,
-        message: "Invalid agent or release amount",
+        message: "Invalid credit release request.",
+        errors: parsed.error.flatten(),
       });
     }
 
-    const result = await createCreditReleaseTokenService(
-      agentId,
-      releasedCredit,
-      Number(processedById)
-    );
+    // ==========================================
+    // 3. GENERATE RELEASE TOKEN
+    // ==========================================
+
+    const result =
+      await createCreditReleaseTokenService(
+        parsed.data,
+        Number(processedById)
+      );
+
+    // ==========================================
+    // 4. RETURN RESPONSE
+    // ==========================================
 
     return res.status(201).json({
       success: true,
@@ -144,6 +187,57 @@ export async function getReleasedCreditsController(
         error instanceof Error
           ? error.message
           : "Unable to retrieve released credits.",
+    });
+  }
+}
+
+
+export async function getReleasedCreditLedgerController(
+  req: Request,
+  res: Response
+) {
+  try {
+    const releaseId = req.params.releaseId;
+
+    if (
+      typeof releaseId !== "string" ||
+      !releaseId.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Credit release ID is required.",
+      });
+    }
+
+    const result =
+      await getReleasedCreditLedgerService(
+        releaseId
+      );
+
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message === "Credit release not found."
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    console.error(
+      "Unable to retrieve credit release ledger:",
+      error
+    );
+
+    return res.status(500).json({
+      success: false,
+      message:
+        "Unable to retrieve credit release ledger.",
     });
   }
 }

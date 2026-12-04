@@ -27,11 +27,13 @@ import {
   rejectRecomPromotion,
   getAgentMonthlyTransactionCounts,
   createPromotionRecommendationService,
+  getAgentDirectCommissionsService,
 } from "./agents.service";
 
 
 import fs from "fs";
 import { PromotionPayload, registerAgentApiSchema, updateAccSchema, updateAdminAccSchema, UpdateAgentDetailsPayload } from "@repo/shared";
+import { AppError } from "../../middleware/appError.middleware";
 
 export const searchBranchController = 
     async(
@@ -237,168 +239,407 @@ export const checkUniqueInfoController =
 //     }
 //   };
 
-export const registerAgentController =
-  async (
-    req: Request,
-    res: Response
-  ) => {
-    try {
-      const files =
-        req.files as {
-          [fieldname: string]:
-            Express.Multer.File[];
-        };
+// export const registerAgentController =
+//   async (
+//     req: Request,
+//     res: Response
+//   ) => {
+//     try {
+//       const files =
+//         req.files as {
+//           [fieldname: string]:
+//             Express.Multer.File[];
+//         };
 
 
-      const profilePhoto =
-        files?.profilePhoto?.[0];
+//       const profilePhoto =
+//         files?.profilePhoto?.[0];
 
 
-      const governmentId =
-        files?.governmentId?.[0];
+//       const governmentId =
+//         files?.governmentId?.[0];
 
 
-      // ---------------------------------------------
-      // PROFILE PICTURE REQUIRED
-      // ---------------------------------------------
+//       // ---------------------------------------------
+//       // PROFILE PICTURE REQUIRED
+//       // ---------------------------------------------
 
-      if (!profilePhoto) {
-        return res.status(400).json({
-          message:
-            "Profile picture is required.",
-        });
+//       if (!profilePhoto) {
+//         return res.status(400).json({
+//           message:
+//             "Profile picture is required.",
+//         });
+//       }
+
+
+//       // ---------------------------------------------
+//       // GOVERNMENT ID REQUIRED
+//       // ---------------------------------------------
+
+//       if (!governmentId) {
+//         return res.status(400).json({
+//           message:
+//             "Government ID is required.",
+//         });
+//       }
+
+
+//       // ---------------------------------------------
+//       // VALIDATE BODY
+//       // ---------------------------------------------
+
+//       const validatedData =
+//         registerAgentApiSchema.parse({
+//           ...req.body,
+
+//           dateBirth:
+//             req.body.dateBirth,
+
+//           parentAgentId:
+//             req.body.parentAgentId ||
+//             undefined,
+
+//           parentAgentName:
+//             req.body.parentAgentName ||
+//             undefined,
+
+//           uplineLevel:
+//             req.body.uplineLevel ||
+//             undefined,
+
+//           agentSecTel:
+//             req.body.agentSecTel ||
+//             undefined,
+
+//           email:
+//             req.body.email ||
+//             undefined,
+//         });
+
+
+//       // ---------------------------------------------
+//       // FILE PATHS
+//       // ---------------------------------------------
+
+//       const profilePhotoPath =
+//         `/uploads/agent-profile/${profilePhoto.filename}`;
+
+
+//       const governmentIdPath =
+//         `/uploads/government-id/${governmentId.filename}`;
+
+
+//       // ---------------------------------------------
+//       // REGISTER
+//       // ---------------------------------------------
+
+//       const result =
+//         await registerAgent(
+//           validatedData,
+//           profilePhotoPath,
+//           governmentIdPath
+//         );
+
+
+//       return res
+//         .status(201)
+//         .json({
+//           message:
+//             "Agent registered successfully.",
+
+//           data:
+//             result,
+//         });
+
+//     } catch (error: unknown) {
+
+//       // ---------------------------------------------
+//       // CLEANUP UPLOADED FILES ON FAILURE
+//       // ---------------------------------------------
+
+//       const files =
+//         req.files as {
+//           [fieldname: string]:
+//             Express.Multer.File[];
+//         } | undefined;
+
+
+//       const uploadedFiles = [
+//         ...(files?.profilePhoto ?? []),
+//         ...(files?.governmentId ?? []),
+//       ];
+
+
+//       uploadedFiles.forEach(
+//         (file) => {
+
+//           fs.unlink(
+//             file.path,
+//             () => undefined
+//           );
+//         }
+//       );
+
+
+//       if (
+//         error instanceof Error
+//       ) {
+//         return res
+//           .status(400)
+//           .json({
+//             message:
+//               error.message,
+//           });
+//       }
+
+
+//       return res
+//         .status(500)
+//         .json({
+//           message:
+//             "Failed to register agent.",
+//         });
+//     }
+//   };
+
+
+export const registerAgentController = async (
+  req: Request,
+  res: Response
+) => {
+  // ==========================================
+  // 1. RETRIEVE UPLOADED FILES
+  // ==========================================
+
+  const files = req.files as
+    | {
+        [fieldname: string]: Express.Multer.File[];
       }
+    | undefined;
 
+  const uploadedFiles = [
+    ...(files?.profilePhoto ?? []),
+    ...(files?.governmentId ?? []),
+  ];
 
-      // ---------------------------------------------
-      // GOVERNMENT ID REQUIRED
-      // ---------------------------------------------
+  let registrationCompleted = false;
 
-      if (!governmentId) {
-        return res.status(400).json({
-          message:
-            "Government ID is required.",
-        });
-      }
+  // ==========================================
+  // 2. CLEANUP HELPER
+  // ==========================================
 
-
-      // ---------------------------------------------
-      // VALIDATE BODY
-      // ---------------------------------------------
-
-      const validatedData =
-        registerAgentApiSchema.parse({
-          ...req.body,
-
-          dateBirth:
-            req.body.dateBirth,
-
-          parentAgentId:
-            req.body.parentAgentId ||
-            undefined,
-
-          parentAgentName:
-            req.body.parentAgentName ||
-            undefined,
-
-          uplineLevel:
-            req.body.uplineLevel ||
-            undefined,
-
-          agentSecTel:
-            req.body.agentSecTel ||
-            undefined,
-
-          email:
-            req.body.email ||
-            undefined,
-        });
-
-
-      // ---------------------------------------------
-      // FILE PATHS
-      // ---------------------------------------------
-
-      const profilePhotoPath =
-        `/uploads/agent-profile/${profilePhoto.filename}`;
-
-
-      const governmentIdPath =
-        `/uploads/government-id/${governmentId.filename}`;
-
-
-      // ---------------------------------------------
-      // REGISTER
-      // ---------------------------------------------
-
-      const result =
-        await registerAgent(
-          validatedData,
-          profilePhotoPath,
-          governmentIdPath
-        );
-
-
-      return res
-        .status(201)
-        .json({
-          message:
-            "Agent registered successfully.",
-
-          data:
-            result,
-        });
-
-    } catch (error: unknown) {
-
-      // ---------------------------------------------
-      // CLEANUP UPLOADED FILES ON FAILURE
-      // ---------------------------------------------
-
-      const files =
-        req.files as {
-          [fieldname: string]:
-            Express.Multer.File[];
-        } | undefined;
-
-
-      const uploadedFiles = [
-        ...(files?.profilePhoto ?? []),
-        ...(files?.governmentId ?? []),
-      ];
-
-
-      uploadedFiles.forEach(
-        (file) => {
-
-          fs.unlink(
-            file.path,
-            () => undefined
+  const cleanupUploadedFiles = () => {
+    uploadedFiles.forEach((file) => {
+      fs.unlink(file.path, (error) => {
+        if (error) {
+          console.error(
+            "FAILED TO REMOVE UPLOADED FILE:",
+            error
           );
         }
-      );
-
-
-      if (
-        error instanceof Error
-      ) {
-        return res
-          .status(400)
-          .json({
-            message:
-              error.message,
-          });
-      }
-
-
-      return res
-        .status(500)
-        .json({
-          message:
-            "Failed to register agent.",
-        });
-    }
+      });
+    });
   };
+
+  try {
+    // ========================================
+    // 3. RETRIEVE AUTHENTICATED USER
+    // ========================================
+
+    const performedById = req.user?.id;
+
+    if (!performedById) {
+      cleanupUploadedFiles();
+
+      return res.status(401).json({
+        message: "Unauthorized.",
+      });
+    }
+
+    // ========================================
+    // 4. RETRIEVE REQUIRED FILES
+    // ========================================
+
+    const profilePhoto =
+      files?.profilePhoto?.[0];
+
+    const governmentId =
+      files?.governmentId?.[0];
+
+    // ========================================
+    // 5. PROFILE PICTURE REQUIRED
+    // ========================================
+
+    if (!profilePhoto) {
+      cleanupUploadedFiles();
+
+      return res.status(400).json({
+        message:
+          "Profile picture is required.",
+      });
+    }
+
+    // ========================================
+    // 6. GOVERNMENT ID REQUIRED
+    // ========================================
+
+    if (!governmentId) {
+      cleanupUploadedFiles();
+
+      return res.status(400).json({
+        message:
+          "Government ID is required.",
+      });
+    }
+
+    // ========================================
+    // 7. VALIDATE REQUEST BODY
+    // ========================================
+
+    const validatedData =
+      registerAgentApiSchema.parse({
+        ...req.body,
+
+        dateBirth:
+          req.body.dateBirth,
+
+        parentAgentId:
+          req.body.parentAgentId ||
+          undefined,
+
+        parentAgentName:
+          req.body.parentAgentName ||
+          undefined,
+
+        uplineLevel:
+          req.body.uplineLevel ||
+          undefined,
+
+        agentSecTel:
+          req.body.agentSecTel ||
+          undefined,
+
+        email:
+          req.body.email ||
+          undefined,
+      });
+
+    // ========================================
+    // 8. PREPARE FILE PATHS
+    // ========================================
+
+    const profilePhotoPath =
+      `/uploads/agent-profile/${profilePhoto.filename}`;
+
+    const governmentIdPath =
+      `/uploads/government-id/${governmentId.filename}`;
+
+    // ========================================
+    // 9. REGISTER AGENT
+    // ========================================
+
+    const result = await registerAgent(
+      validatedData,
+      profilePhotoPath,
+      governmentIdPath,
+      performedById
+    );
+
+    registrationCompleted = true;
+
+    // ========================================
+    // 10. RETURN REGISTRATION RESPONSE
+    // ========================================
+
+    return res.status(201).json({
+      message: result.message,
+
+      data: result,
+    });
+
+  } catch (error: unknown) {
+    console.error(
+      "REGISTER AGENT ERROR:",
+      error
+    );
+
+    // ========================================
+    // 11. CLEANUP FILES ON FAILURE
+    // ========================================
+
+    if (!registrationCompleted) {
+      cleanupUploadedFiles();
+    }
+
+    // ========================================
+    // 12. HANDLE DUPLICATE EMAIL
+    // ========================================
+
+    if (
+      error instanceof Error &&
+      error.message.startsWith(
+        "EMAIL_ALREADY_IN_USE:"
+      )
+    ) {
+      const email =
+        error.message.substring(
+          "EMAIL_ALREADY_IN_USE:".length
+        );
+
+      return res.status(409).json({
+        message:
+          `Email ${email} is already assigned to another account.`,
+      });
+    }
+
+    // ========================================
+    // 13. HANDLE DUPLICATE USERNAME
+    // ========================================
+
+    if (
+      error instanceof Error &&
+      error.message.startsWith(
+        "USERNAME_ALREADY_IN_USE:"
+      )
+    ) {
+      const username =
+        error.message.substring(
+          "USERNAME_ALREADY_IN_USE:".length
+        );
+
+      return res.status(409).json({
+        message:
+          `Username ${username} is already assigned to another account.`,
+      });
+    }
+
+    // ========================================
+    // 14. HANDLE APPLICATION ERRORS
+    // ========================================
+
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({
+        message: error.message,
+      });
+    }
+
+    // ========================================
+    // 15. HANDLE OTHER ERRORS
+    // ========================================
+
+    if (error instanceof Error) {
+      return res.status(400).json({
+        message: error.message,
+      });
+    }
+
+    return res.status(500).json({
+      message:
+        "Failed to register agent.",
+    });
+  }
+};
+
 
 export const getAgentTransactionsController =
   async (
@@ -609,31 +850,164 @@ export const getAllPendingAgentController = async (
     }
 }
 
-export const updateAgentRegistrationController = async(
-  req:Request,
-  res:Response
+// export const updateAgentRegistrationController = async(
+//   req:Request,
+//   res:Response
+// ) => {
+//   try {
+//     const {
+//       agentId,
+//       status
+//     } = req.body;
+
+//     const result = await updateAgentRegistration(
+//       agentId,status
+//     );
+
+//     return res.status(200).json({
+//       message:
+//       "Agent status updated successfully",
+//       data:result,
+//     })
+
+//   }catch (error) {
+//     console.error(
+//       "UPDATE AGENT STATUS ERROR:",
+//       error
+//     );
+
+//     if (
+//       error instanceof Error &&
+//       error.message.startsWith(
+//         "EMAIL_ALREADY_IN_USE:"
+//       )
+//     ) {
+//       const email =
+//         error.message.substring(
+//           "EMAIL_ALREADY_IN_USE:".length
+//         );
+
+//       return res.status(409).json({
+//         message:
+//           `Email ${email} is already assigned to another account.`,
+//       });
+//     }
+
+//     if (
+//       error instanceof Error &&
+//       error.message.startsWith(
+//         "USERNAME_ALREADY_IN_USE:"
+//       )
+//     ) {
+//       const username =
+//         error.message.substring(
+//           "USERNAME_ALREADY_IN_USE:".length
+//         );
+
+//       return res.status(409).json({
+//         message:
+//           `Username ${username} is already assigned to another account.`,
+//       });
+//     }
+
+//     return res.status(500).json({
+//       message:
+//         "Failed to update agent registration.",
+//     });
+//   }
+// };
+
+
+export const updateAgentRegistrationController = async (
+  req: Request,
+  res: Response
 ) => {
   try {
+    // ==========================================
+    // 1. RETRIEVE AUTHENTICATED USER
+    // ==========================================
+
+    const performedById = req.user?.id;
+
+    if (!performedById) {
+      return res.status(401).json({
+        message: "Unauthorized.",
+      });
+    }
+
+    // ==========================================
+    // 2. RETRIEVE REQUEST BODY
+    // ==========================================
+
     const {
       agentId,
-      status
+      status,
     } = req.body;
 
+    // ==========================================
+    // 3. VALIDATE REQUEST
+    // ==========================================
+
+    if (
+      typeof agentId !== "string" ||
+      !agentId.trim()
+    ) {
+      return res.status(400).json({
+        message: "Agent ID is required.",
+      });
+    }
+
+    if (
+      status !== "ACTIVE" &&
+      status !== "REJECTED"
+    ) {
+      return res.status(400).json({
+        message: "Invalid registration status.",
+      });
+    }
+
+    // ==========================================
+    // 4. UPDATE AGENT REGISTRATION
+    // ==========================================
+
     const result = await updateAgentRegistration(
-      agentId,status
+      agentId,
+      status,
+      performedById
     );
+
+    // ==========================================
+    // 5. RETURN SUCCESS RESPONSE
+    // ==========================================
 
     return res.status(200).json({
       message:
-      "Agent status updated successfully",
-      data:result,
-    })
+        status === "ACTIVE"
+          ? "Agent registration approved successfully."
+          : "Agent registration rejected successfully.",
 
-  }catch (error) {
+      data: result,
+    });
+
+  } catch (error: unknown) {
     console.error(
       "UPDATE AGENT STATUS ERROR:",
       error
     );
+
+    // ==========================================
+    // 6. HANDLE APPLICATION ERRORS
+    // ==========================================
+
+    if (error instanceof AppError) {
+      return res.status(error.statusCode).json({
+        message: error.message,
+      });
+    }
+
+    // ==========================================
+    // 7. HANDLE DUPLICATE EMAIL
+    // ==========================================
 
     if (
       error instanceof Error &&
@@ -652,6 +1026,10 @@ export const updateAgentRegistrationController = async(
       });
     }
 
+    // ==========================================
+    // 8. HANDLE DUPLICATE USERNAME
+    // ==========================================
+
     if (
       error instanceof Error &&
       error.message.startsWith(
@@ -668,6 +1046,10 @@ export const updateAgentRegistrationController = async(
           `Username ${username} is already assigned to another account.`,
       });
     }
+
+    // ==========================================
+    // 9. HANDLE UNEXPECTED ERRORS
+    // ==========================================
 
     return res.status(500).json({
       message:
@@ -1272,3 +1654,52 @@ export const createPromotionRecommendationController =
       next(error);
     }
   };
+
+
+
+export const getAgentDirectCommissionsController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction
+) => {
+  try {
+    const { agentId } = req.params;
+
+    if (!agentId) {
+      return res.status(400).json({
+        success: false,
+        message: "Agent ID is required.",
+      });
+    }
+
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 10);
+
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters.",
+      });
+    }
+
+    const result =
+      await getAgentDirectCommissionsService(
+        agentId,
+        page,
+        limit
+      );
+
+    return res.status(200).json({
+      success: true,
+      message: "Direct commissions fetched successfully.",
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

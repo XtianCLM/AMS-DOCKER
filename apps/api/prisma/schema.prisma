@@ -46,6 +46,8 @@ model User{
 
   processedCreditReleases AgentCreditRelease[] @relation("CreditReleaseProcessedBy")
 
+  agentRegistrationLogs AgentRegistrationLog[] @relation("AgentRegistrationPerformedBy")
+
   createdAssemblies AssemblyAnnouncement[] @relation("AssemblyCreatedBy")
 
   processedCommissionScans CommissionScan[]@relation("ProcessedCommissionScan")
@@ -273,6 +275,29 @@ enum AssemblySmsStatus {
   FAILED
 }
 
+enum AgentRegistrationAction {
+  AUTO_APPROVED
+  PENDING_APPROVAL
+  MANUALLY_APPROVED
+  REJECTED
+}
+
+enum AgentRegistrationReason {
+  WITHIN_BRANCH_LIMIT
+  WITHIN_DOWNLINE_LIMIT
+  L1_BRANCH_LIMIT_REACHED
+  L2_DOWNLINE_LIMIT_REACHED
+  L3_DOWNLINE_LIMIT_REACHED
+  APPROVAL_NOT_REQUIRED
+  ADMIN_APPROVAL
+  ADMIN_REJECTION
+}
+
+
+enum CommissionPaymentStatus {
+  UNPAID
+  PAID
+}
 
 model AssemblyAnnouncement {
   id             String @id @default(uuid())
@@ -366,6 +391,8 @@ model Branch {
 
   commissionScans CommissionScan[]
 
+  agentRegistrationLogs AgentRegistrationLog[]
+
   reactivationRequests AgentReactivationRequest[]
 
   createdAt      DateTime  @default(now())
@@ -448,6 +475,8 @@ model Agent {
 
   creditReleases AgentCreditRelease[]
 
+  registrationLogs AgentRegistrationLog[]
+
   reactivationApprovals AgentReactivationApproval[] @relation("AgentReactivationApprovals")
 
   notifications      AgentNotification[]
@@ -465,6 +494,52 @@ model Agent {
   @@index([status])
 
   @@map("agents")
+}
+
+
+model AgentRegistrationLog {
+  id String @id @default(uuid())
+
+  agentId String
+
+  agent Agent @relation(fields: [agentId],references: [id])
+
+  branchId String
+
+  branch Branch @relation(fields: [branchId],references: [branchCode])
+
+  agentLevel AgentLevel
+
+  action AgentRegistrationAction
+
+  reason AgentRegistrationReason
+
+  description String @db.Text
+
+  previousStatus AgentStatus?
+
+  newStatus AgentStatus
+
+  l1AgentCount Int?
+
+  l1AgentLimit Int?
+
+  performedById Int?
+
+  downlineCount Int?
+  downlineLimit Int?
+  parentAgentId String?
+
+  performedBy User? @relation("AgentRegistrationPerformedBy",fields: [performedById],references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@index([agentId, createdAt])
+  @@index([branchId])
+  @@index([action])
+  @@index([performedById])
+
+  @@map("agent_registration_logs")
 }
 
 
@@ -730,16 +805,21 @@ model AgentCreditRelease {
   id String @id @default(uuid())
 
   agentId String
-  agent Agent @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  agent Agent @relation(fields: [agentId],references: [id],onDelete: Restrict)
 
   agentName String @db.VarChar(150)
 
-  releasedCredit Int
+  releasedCredit Decimal @db.Decimal(12, 2)
 
   receiptImg String @db.Text
 
   processedById Int
-  processedBy User @relation("CreditReleaseProcessedBy", fields: [processedById], references: [id], onDelete: Restrict)
+  processedBy User @relation("CreditReleaseProcessedBy",fields: [processedById],references: [id],onDelete: Restrict)
+
+  startDate DateTime?
+  endDate   DateTime?
+
+  commissionTransactions CommissionTransaction[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -754,8 +834,16 @@ model CreditReleaseToken {
   id             String    @id @default(uuid())
   tokenHash      String    @unique
   agentId        String
-  releasedCredit Int
+  releasedCredit Decimal   @db.Decimal(12, 2)
   processedById  Int
+
+  // Selected commission period
+  startDate      DateTime?
+  endDate        DateTime?
+
+  // Exact commission transactions authorized for release
+  transactionIds String[]  @default([])
+
   expiresAt      DateTime
   usedAt         DateTime?
   createdAt      DateTime  @default(now())
@@ -763,6 +851,7 @@ model CreditReleaseToken {
   @@index([agentId])
   @@map("credit_release_tokens")
 }
+
 
 model AgentReactivationApproval {
   id String @id @default(uuid())
@@ -927,6 +1016,33 @@ model OverrideCommissionRule {
   updatedAt DateTime @updatedAt
 }
 
+model CommissionTermRule {
+  id String @id @default(uuid())
+
+  commissionRuleId String
+
+  commissionRule CommissionRule @relation(fields: [commissionRuleId],references: [id],onDelete: Cascade)
+
+  minTerm Int
+
+  maxTerm Int
+
+  minimumAmount Decimal @db.Decimal(12, 2)
+
+  additionalAmount Decimal @default(0) @db.Decimal(12, 2)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([commissionRuleId, minTerm, maxTerm])
+
+  @@index([commissionRuleId, isActive])
+
+  @@map("commission_term_rules")
+}
 
 model CommissionRule {
   id              String @id @default(uuid())
@@ -952,7 +1068,7 @@ model CommissionRule {
 
 
   commissionTransactions CommissionTransaction[]
-
+  termRules CommissionTermRule[]
 
   @@index([accountType])
 
@@ -1066,6 +1182,14 @@ model CommissionTransaction {
 
   commissionAmount    Decimal @db.Decimal(12,2)
 
+  paymentStatus CommissionPaymentStatus @default(UNPAID)
+
+  paidAt DateTime?
+
+  creditReleaseId String?
+
+  creditRelease AgentCreditRelease? @relation(fields: [creditReleaseId],references: [id],onDelete: Restrict)
+
   percentage          Decimal? @db.Decimal(5,2)
 
   sourceLevel         CommissionSourceLevel
@@ -1080,11 +1204,16 @@ model CommissionTransaction {
 
   @@index([sourceAgentId])
 
+  @@index([receiverAgentId, commissionType, paymentStatus, createdAt])
+
+  @@index([creditReleaseId])
+
   @@index([receiverAgentId])
 
   @@index([commissionRuleId])
 
   @@index([createdAt])
+  
 
   @@map("commission_transactions")
 }

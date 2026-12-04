@@ -1,4 +1,4 @@
-import { GetUsersParams, GetBranchParams, CreateBranchPayload, GetCompanyParams, CreateCompanyPayload, CompanyActionPayload } from "@repo/shared"
+import { GetUsersParams, GetBranchParams, CreateBranchPayload, GetCompanyParams, CreateCompanyPayload, CompanyActionPayload, UpdateCommissionTermRule, CreateCommissionTermRule } from "@repo/shared"
 import prisma from "../../lib/prisma";
 import { Agent } from "http";
 import { AgentLevel, AgentStatus } from "../../../generated/prisma";
@@ -7,14 +7,306 @@ import { OverrideCommissionRulePayload, validateOverrideRulePayload } from "./va
 import { AppError } from "../../middleware/appError.middleware";
 
 
+
+export const createCommissionTermRuleService =
+  async (
+    data: CreateCommissionTermRule
+  ) => {
+    const {
+      commissionRuleId,
+      minTerm,
+      maxTerm,
+      minimumAmount,
+      additionalAmount,
+      isActive,
+    } = data;
+
+    return prisma.$transaction(
+      async (tx) => {
+        // ======================================
+        // 1. VALIDATE PARENT COMMISSION RULE
+        // ======================================
+
+        const parentRule =
+          await tx.commissionRule.findUnique({
+            where: {
+              id: commissionRuleId,
+            },
+
+            select: {
+              id: true,
+              agentStatus: true,
+              isActive: true,
+            },
+          });
+
+        if (!parentRule) {
+          throw new AppError(
+            "Commission rule not found.",
+            404
+          );
+        }
+
+        if (!parentRule.isActive) {
+          throw new AppError(
+            "Cannot create a term rule for an inactive commission rule.",
+            400
+          );
+        }
+
+        // ======================================
+        // 2. VALIDATE TERM RANGE
+        // ======================================
+
+        if (maxTerm < minTerm) {
+          throw new AppError(
+            "Maximum term must be greater than or equal to minimum term.",
+            400
+          );
+        }
+
+        // ======================================
+        // 3. CHECK OVERLAPPING TERM RULES
+        // ======================================
+
+        if (isActive) {
+          const overlappingRule =
+            await tx.commissionTermRule.findFirst({
+              where: {
+                commissionRuleId,
+
+                isActive: true,
+
+                minTerm: {
+                  lte: maxTerm,
+                },
+
+                maxTerm: {
+                  gte: minTerm,
+                },
+              },
+
+              select: {
+                id: true,
+                minTerm: true,
+                maxTerm: true,
+              },
+            });
+
+          if (overlappingRule) {
+            throw new AppError(
+              `The selected term range overlaps with an existing rule (${overlappingRule.minTerm} - ${overlappingRule.maxTerm} months).`,
+              409
+            );
+          }
+        }
+
+        // ======================================
+        // 4. CREATE COMMISSION TERM RULE
+        // ======================================
+
+        const createdRule =
+          await tx.commissionTermRule.create({
+            data: {
+              commissionRuleId,
+
+              minTerm,
+
+              maxTerm,
+
+              minimumAmount,
+
+              additionalAmount,
+
+              isActive,
+            },
+          });
+
+        return createdRule;
+      },
+      {
+        isolationLevel: "Serializable",
+      }
+    );
+  };
+
+
+export const updateCommissionTermRuleService = async (
+  data: UpdateCommissionTermRule
+) => {
+  const {
+    id,
+    minTerm,
+    maxTerm,
+    minimumAmount,
+    additionalAmount,
+    isActive,
+  } = data;
+
+  return prisma.$transaction(
+    async (tx) => {
+      // ======================================
+      // 1. CHECK EXISTING TERM RULE
+      // ======================================
+
+      const existingRule =
+        await tx.commissionTermRule.findUnique({
+          where: {
+            id,
+          },
+        });
+
+      if (!existingRule) {
+        throw new AppError(
+          "Commission term rule not found.",
+          404
+        );
+      }
+
+      // ======================================
+      // 2. VALIDATE TERM RANGE
+      // ======================================
+
+      if (maxTerm < minTerm) {
+        throw new AppError(
+          "Maximum term must be greater than or equal to minimum term.",
+          400
+        );
+      }
+
+      // ======================================
+      // 3. CHECK OVERLAPPING TERM RULES
+      // ======================================
+
+      if (isActive) {
+        const overlappingRule =
+          await tx.commissionTermRule.findFirst({
+            where: {
+              id: {
+                not: id,
+              },
+
+              commissionRuleId:
+                existingRule.commissionRuleId,
+
+              isActive: true,
+
+              minTerm: {
+                lte: maxTerm,
+              },
+
+              maxTerm: {
+                gte: minTerm,
+              },
+            },
+
+            select: {
+              id: true,
+              minTerm: true,
+              maxTerm: true,
+            },
+          });
+
+        if (overlappingRule) {
+          throw new AppError(
+            `The selected term range overlaps with an existing rule (${overlappingRule.minTerm} - ${overlappingRule.maxTerm} months).`,
+            409
+          );
+        }
+      }
+
+      // ======================================
+      // 4. UPDATE COMMISSION TERM RULE
+      // ======================================
+
+      const updatedRule =
+        await tx.commissionTermRule.update({
+          where: {
+            id,
+          },
+
+          data: {
+            minTerm,
+
+            maxTerm,
+
+            minimumAmount,
+
+            additionalAmount,
+
+            isActive,
+          },
+        });
+
+      // ======================================
+      // 5. RETURN UPDATED RULE
+      // ======================================
+
+      return updatedRule;
+    },
+    {
+      isolationLevel: "Serializable",
+    }
+  );
+};
+
+
+
+// ==========================================
+// DELETE COMMISSION TERM RULE
+// ==========================================
+
+export const deleteCommissionTermRuleService =
+  async (id: string) => {
+    try {
+      const deletedRule =
+        await prisma.commissionTermRule.delete({
+          where: {
+            id,
+          },
+        });
+
+      return deletedRule;
+
+    } catch (error: unknown) {
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error
+      ) {
+        // RECORD NOT FOUND
+
+        if (error.code === "P2025") {
+          throw new AppError(
+            "Commission term rule not found.",
+            404
+          );
+        }
+
+        // FOREIGN KEY CONSTRAINT
+
+        if (error.code === "P2003") {
+          throw new AppError(
+            "This commission term rule is already referenced by existing records and cannot be deleted. Deactivate it instead.",
+            409
+          );
+        }
+      }
+
+      throw error;
+    }
+  };
+
 export const getCommissionSettingsService =
   async () => {
-
     const [
       commissionRules,
       overrideRules,
-      // users
+      commissionTermRules,
     ] = await prisma.$transaction([
+      // ======================================
+      // DIRECT COMMISSION RULES
+      // ======================================
 
       prisma.commissionRule.findMany({
         where: {
@@ -22,38 +314,29 @@ export const getCommissionSettingsService =
         },
       }),
 
+      // ======================================
+      // OVERRIDE COMMISSION RULES
+      // ======================================
+
       prisma.overrideCommissionRule.findMany({
         where: {
           isActive: true,
         },
       }),
 
-      // prisma.user.findMany({
-      //   where: {
-      //     isActive: true,
-      //   },
+      // ======================================
+      // COMMISSION TERM RULES
+      // ======================================
 
-      //   select: {
-      //     id: true,
-      //     username: true,
-      //     name: true,
-      //     isActive:true,
-      //     email: true,
-      //   },
-
-      //   orderBy: {
-      //     username: "asc",
-      //   },
-      // }),
+      prisma.commissionTermRule.findMany(),
     ]);
 
     return {
-      // users,
       commissionRules,
       overrideRules,
+      commissionTermRules,
     };
-};
-
+  };
 
 export const getAllBranches = async ({
   page = 1,

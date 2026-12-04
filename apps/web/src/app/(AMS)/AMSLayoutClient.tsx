@@ -15,6 +15,8 @@ import {
   Building2,
   Coins,
   Factory,
+  FileText,
+  Printer,
   Settings,
   User2,
   User2Icon,
@@ -76,6 +78,7 @@ import {
 
 import BranchSettings from "./Settings/Branches";
 import CompanySettings from "./Settings/Companies";
+import { printReactivationForm } from "../print/reactivation-form/printReactivationForm";
 
 enum SettingsTab {
   User = "user",
@@ -818,6 +821,30 @@ export default function AMSLayoutClient({
   if (!user) {
     return null;
   }
+
+
+  const handlePrintReactivationForm = () => {
+    if (!selectedAgent) return;
+
+    try {
+      printReactivationForm({
+        fullName: selectedAgent.fullName,
+
+        agentCode: selectedAgent.agentCode,
+
+        level: selectedAgent.level,
+      });
+    } catch (error) {
+      console.error(
+        "PRINT REACTIVATION FORM ERROR:",
+        error
+      );
+
+      alert(
+        "Unable to print the form. Please allow pop-ups."
+      );
+    }
+  };
 
   /*
    * ==========================
@@ -1864,12 +1891,14 @@ export default function AMSLayoutClient({
                       {commissionTab === "coded" && (
                         <CodedRules
                           rules={data?.commissionRules ?? []}
+                          termRules={data?.commissionTermRules ?? []}
                         />
                       )}
                       {/* EXPIRED */}
                       {commissionTab === "expired" && (
                         <ExpiredRules
                           rules={data?.commissionRules ?? []}
+                          termRules={data?.commissionTermRules ?? []}
                         />
                       )}
                       {/* OVERRIDE */}
@@ -2029,6 +2058,95 @@ export default function AMSLayoutClient({
                               </div>
                               )}
 
+                          </div>
+
+                          {/* GENERATE REACTIVATION FORM */}
+                          <div className="px-custom-32">
+                            <div
+                              className="
+                                flex
+                                flex-col
+                                gap-custom-16
+                                rounded-xl
+                                border
+                                border-neutralMed
+                                bg-neutralLight
+                                p-custom-16
+                              "
+                            >
+                              <div className="flex items-start gap-3">
+
+                                <div
+                                  className="
+                                    flex
+                                    h-10 w-10
+                                    shrink-0
+                                    items-center
+                                    justify-center
+                                    rounded-lg
+                                    bg-white
+                                    text-mainPrimary
+                                  "
+                                >
+                                  <FileText size={22} />
+                                </div>
+
+                                <div className="flex flex-col gap-1">
+
+                                  <h3 className="font-bold text-mainPrimary">
+                                    Reactivation Request Form
+                                  </h3>
+
+                                  <p className="text-sm text-neutralPrimary">
+                                    Generate a pre-filled reactivation
+                                    request form for the agent to complete
+                                    and sign.
+                                  </p>
+
+                                </div>
+
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={!selectedAgent}
+                                onClick={handlePrintReactivationForm}
+                                className="
+                                  flex
+                                  w-full
+                                  items-center
+                                  justify-center
+                                  gap-2
+                                  rounded-lg
+                                  border
+                                  border-mainPrimary
+                                  bg-white
+                                  px-custom-16
+                                  py-3
+                                  font-semibold
+                                  text-mainPrimary
+                                  transition-colors
+                                  duration-150
+                                  cursor-pointer
+                                  hover:bg-mainPrimary
+                                  hover:text-white
+                                  disabled:cursor-not-allowed
+                                  disabled:opacity-50
+                                "
+                              >
+                                <Printer size={18} />
+
+                                Print Reactivation Form
+                              </button>
+
+                              {!selectedAgent && (
+                                <p className="text-xs text-neutralPrimary">
+                                  Select an agent first to generate
+                                  the reactivation form.
+                                </p>
+                              )}
+
+                            </div>
                           </div>
 
                           <div className="px-custom-32 pb-custom-32 flex flex-col gap-custom-16">

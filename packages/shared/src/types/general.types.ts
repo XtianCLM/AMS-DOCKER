@@ -134,6 +134,18 @@ export interface GetUserResponse{
 
 
 
+export interface CommissionTermRule {
+  id: string;
+  commissionRuleId: string;
+
+  minTerm: number;
+  maxTerm: number;
+
+  minimumAmount: number | string;
+  additionalAmount: number | string;
+
+  isActive: boolean;
+}
 
 export interface CommissionRule {
   id: string;
@@ -153,6 +165,36 @@ export interface CommissionRule {
   createdAt: string;
 
   updatedAt: string;
+
+  termRules?: CommissionTermRule[];
+}
+
+
+export interface UpdateCommissionTermRule {
+  id: string;
+
+  minTerm: number;
+  maxTerm: number;
+
+  minimumAmount: number;
+  additionalAmount: number;
+
+  isActive: boolean;
+}
+
+
+export interface CreateCommissionTermRule {
+  commissionRuleId: string;
+
+  minTerm: number;
+
+  maxTerm: number;
+
+  minimumAmount: number;
+
+  additionalAmount: number;
+
+  isActive: boolean;
 }
 
 export interface OverrideCommissionRule {
@@ -177,6 +219,8 @@ export interface CommissionSettingsResponse {
   commissionRules: CommissionRule[];
 
   overrideRules: OverrideCommissionRule[];
+
+  commissionTermRules: CommissionTermRule[];
 }
 
 export interface RoleOption {

@@ -7,6 +7,8 @@ export type AgentCredit = {
   creditScore: number;
   amount: number | null;
   createdAt: string;
+  releasableCredit: number;
+  transactionCount: number;
 };
 
 export type AgentCreditResponse = {
@@ -17,10 +19,10 @@ export type AgentCreditResponse = {
 
 
 export type UploadCreditReleaseReceiptPayload = {
-  agentId: string;
+  token: string;
   receipt: File;
-  releasedCredit: number;
 };
+
 
 export type CreditReleaseRecord = {
   id: string;
@@ -53,6 +55,8 @@ export type AgentCreditReleasedSocketPayload = {
 export type CreateCreditReleaseTokenPayload = {
   agentId: string;
   releasedCredit: number;
+  startDate: string;
+  endDate: string;
 };
 
 export type CreditReleaseTokenData = {
@@ -88,8 +92,8 @@ export interface GetReleasedCreditsQuery {
 
 
 export interface ReleasedCredit {
-  id: number;
-  agentId: number;
+  id: string;
+  agentId: string;
   agentName: string;
   releasedCredit: number;
   receiptImg: string | null;
@@ -124,4 +128,56 @@ export interface ReleasedCreditResponse {
   summary: {
     totalReleasedCredit: number;
   };
+}
+
+
+export interface ReleasedCreditLedgerTransaction {
+  id: string;
+
+  commissionType: string;
+
+  saleAmount: number;
+
+  commissionAmount: number;
+
+  paymentStatus: "UNPAID" | "PAID";
+
+  paidAt: string | null;
+
+  createdAt: string;
+
+  sourceAgent: {
+    id: string;
+    agentCode: string;
+    fullName: string;
+  };
+}
+
+export interface ReleasedCreditLedger {
+  id: string;
+
+  agentId: string;
+
+  agentName: string;
+
+  releasedCredit: number;
+
+  startDate: string | null;
+
+  endDate: string | null;
+
+  createdAt: string;
+
+  transactions: ReleasedCreditLedgerTransaction[];
+
+  summary: {
+    transactionCount: number;
+    totalCommission: number;
+  };
+}
+
+export interface ReleasedCreditLedgerResponse {
+  success: boolean;
+
+  data: ReleasedCreditLedger;
 }

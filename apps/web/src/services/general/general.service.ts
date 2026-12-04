@@ -1,5 +1,5 @@
 import axiosInstance, { api } from "@/lib/axios";
-import { BranchesResponse, BranchOption, CommissionSettingsResponse, CompanyOption, CompanyResponse, CreateBranchPayload, CreateCompanyPayload, DeleteBranchParams, DeleteUserParams, EligibleAgentOption, GetBranchesResponse, GetBranchParams, GetCompanyParams, GetMasterlistResponse, GetRolesApiResponse, GetUserResponse, GetUsersParams, OverrideRulePayload, RoleOption, SearchEligibleAgentsResponse, UpdateBranchParams, UpdateCompanyParams } from "@repo/shared";
+import { BranchesResponse, BranchOption, CommissionSettingsResponse, CompanyOption, CompanyResponse, CreateBranchPayload, CreateCommissionTermRule, CreateCompanyPayload, DeleteBranchParams, DeleteUserParams, EligibleAgentOption, GetBranchesResponse, GetBranchParams, GetCompanyParams, GetRolesApiResponse, GetUserResponse, GetUsersParams, OverrideRulePayload, RoleOption, SearchEligibleAgentsResponse, UpdateBranchParams, UpdateCommissionTermRule, UpdateCompanyParams } from "@repo/shared";
 
 export const getCommissionSettings =
   async (): Promise<CommissionSettingsResponse> => {
@@ -211,3 +211,38 @@ export async function deleteOverrideRule(
 
   return response.data;
 }
+
+
+export const updateCommissionTermRule =
+  async (
+    data: UpdateCommissionTermRule
+  ) => {
+    const response = await api.put(
+      "/general/commission-term-rule",
+      data
+    );
+
+    return response.data;
+  };
+
+export const createCommissionTermRule =
+  async (
+    data: CreateCommissionTermRule
+  ) => {
+    const response = await api.post(
+      "/general/commission-term-rule",
+      data
+    );
+
+    return response.data;
+  };
+
+
+export const deleteCommissionTermRule =
+  async (id: string) => {
+    const response = await api.delete(
+      `/general/commission-term-rule/${encodeURIComponent(id)}`
+    );
+
+    return response.data;
+  };

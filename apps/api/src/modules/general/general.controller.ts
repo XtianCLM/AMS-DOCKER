@@ -1,5 +1,7 @@
 import { NextFunction, Request, Response } from "express";
-import { createBranchService, createOverrideCommissionRuleService, deleteBranchService, deleteOverrideCommissionRuleService, getAllBranches, getAllUsers, getBranchesService, getCommissionSettingsService, getCompanyOptionsService, getRolesService, DeleteUserService, searchEligibleAgentsService, updateBranchService, updateOverrideCommissionRuleService, getAllCompanies, createCompanyService, updateCompanyService } from "./general.service";
+import { createBranchService, createOverrideCommissionRuleService, deleteBranchService, deleteOverrideCommissionRuleService, getAllBranches, getAllUsers, getBranchesService, getCommissionSettingsService, getCompanyOptionsService, getRolesService, DeleteUserService, searchEligibleAgentsService, updateBranchService, updateOverrideCommissionRuleService, getAllCompanies, createCompanyService, updateCompanyService, updateCommissionTermRuleService, createCommissionTermRuleService, deleteCommissionTermRuleService } from "./general.service";
+import { AppError } from "../../middleware/appError.middleware";
+import { createCommissionTermRuleSchema, deleteCommissionTermRuleSchema, updateCommissionTermRuleSchema } from "@repo/shared";
 
 export const getCommissionSettingsController =
   async (
@@ -27,6 +29,243 @@ export const getCommissionSettingsController =
       return res.status(500).json({
         message:
           "Failed to fetch commission settings",
+      });
+    }
+  };
+
+
+export const updateCommissionTermRuleController =
+  async (
+    req: Request,
+    res: Response
+  ) => {
+    try {
+      // ======================================
+      // 1. VALIDATE REQUEST BODY
+      // ======================================
+
+      const parsed =
+        updateCommissionTermRuleSchema.safeParse(
+          req.body
+        );
+
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: "Validation failed.",
+
+          errors:
+            parsed.error.flatten(),
+        });
+      }
+
+      // ======================================
+      // 2. UPDATE COMMISSION TERM RULE
+      // ======================================
+
+      const result =
+        await updateCommissionTermRuleService(
+          parsed.data
+        );
+
+      // ======================================
+      // 3. RETURN SUCCESS RESPONSE
+      // ======================================
+
+      return res.status(200).json({
+        message:
+          "Commission term rule updated successfully.",
+
+        data: result,
+      });
+
+    } catch (error: unknown) {
+      console.error(
+        "UPDATE COMMISSION TERM RULE ERROR:",
+        error
+      );
+
+      // ======================================
+      // 4. HANDLE APPLICATION ERRORS
+      // ======================================
+
+      if (error instanceof AppError) {
+        return res.status(
+          error.statusCode
+        ).json({
+          message: error.message,
+        });
+      }
+
+      // ======================================
+      // 5. HANDLE CONCURRENT UPDATE CONFLICTS
+      // ======================================
+
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "P2034"
+      ) {
+        return res.status(409).json({
+          message:
+            "Commission rules were modified concurrently. Please try again.",
+        });
+      }
+
+      // ======================================
+      // 6. HANDLE UNEXPECTED ERRORS
+      // ======================================
+
+      return res.status(500).json({
+        message:
+          "Failed to update commission term rule.",
+      });
+    }
+  };
+
+
+
+export const createCommissionTermRuleController =
+  async (
+    req: Request,
+    res: Response
+  ) => {
+    try {
+      // ======================================
+      // 1. VALIDATE REQUEST
+      // ======================================
+
+      const parsed =
+        createCommissionTermRuleSchema.safeParse(
+          req.body
+        );
+
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: "Validation failed.",
+
+          errors: parsed.error.flatten(),
+        });
+      }
+
+      // ======================================
+      // 2. CREATE TERM RULE
+      // ======================================
+
+      const result =
+        await createCommissionTermRuleService(
+          parsed.data
+        );
+
+      // ======================================
+      // 3. SUCCESS RESPONSE
+      // ======================================
+
+      return res.status(201).json({
+        message:
+          "Commission term rule created successfully.",
+
+        data: result,
+      });
+
+    } catch (error: unknown) {
+      console.error(
+        "CREATE COMMISSION TERM RULE ERROR:",
+        error
+      );
+
+      if (error instanceof AppError) {
+        return res.status(
+          error.statusCode
+        ).json({
+          message: error.message,
+        });
+      }
+
+      if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === "P2034"
+      ) {
+        return res.status(409).json({
+          message:
+            "Commission rules were modified concurrently. Please try again.",
+        });
+      }
+
+      return res.status(500).json({
+        message:
+          "Failed to create commission term rule.",
+      });
+    }
+  };
+
+
+
+// ==========================================
+// DELETE COMMISSION TERM RULE
+// ==========================================
+export const deleteCommissionTermRuleController =
+  async (
+    req: Request,
+    res: Response
+  ) => {
+    try {
+      // ======================================
+      // VALIDATE REQUEST PARAMETERS
+      // ======================================
+
+      const parsed =
+        deleteCommissionTermRuleSchema.safeParse(
+          req.params
+        );
+
+      if (!parsed.success) {
+        return res.status(400).json({
+          message: "Invalid commission term rule ID.",
+
+          errors: parsed.error.flatten(),
+        });
+      }
+
+      // ======================================
+      // DELETE TERM RULE
+      // ======================================
+
+      const result =
+        await deleteCommissionTermRuleService(
+          parsed.data.id
+        );
+
+      // ======================================
+      // SUCCESS RESPONSE
+      // ======================================
+
+      return res.status(200).json({
+        message:
+          "Commission term rule deleted successfully.",
+
+        data: result,
+      });
+
+    } catch (error: unknown) {
+      console.error(
+        "DELETE COMMISSION TERM RULE ERROR:",
+        error
+      );
+
+      if (error instanceof AppError) {
+        return res.status(
+          error.statusCode
+        ).json({
+          message: error.message,
+        });
+      }
+
+      return res.status(500).json({
+        message:
+          "Failed to delete commission term rule.",
       });
     }
   };

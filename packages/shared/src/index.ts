@@ -2,10 +2,11 @@
 // Auth Types
 export * from "./schemas/user.schema";
 export * from "./types/auth.types";
-
+export * from "./schemas/general/leaderboardd.schema"
 export * from "./schemas/registration/registration.schema";
 export * from "./schemas/updateAcc/updateAcc.schema";
 export * from "./schemas/general/commission.schema";
+export * from "./schemas/general/creditrelease.schema";
 
 // module types
 export * from "./types/clients.types";

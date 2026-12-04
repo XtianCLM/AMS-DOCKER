@@ -6,7 +6,7 @@ import {
 } from "./utils/agents.temppass"
 
 import bcrypt from "bcryptjs";
-import { AgentLevel, AgentStatus,NotificationType, RecoPromotionStatus } from "../../../generated/prisma";
+import { AgentLevel, AgentRegistrationReason, AgentStatus,NotificationType, RecoPromotionStatus } from "../../../generated/prisma";
 import { sendAgentApprovalEmail } from "./utils/email.service";
 
 import {
@@ -18,6 +18,9 @@ import { formatDateForResponse, normalizeNullableString, parseAgentGender, parse
 import { sendSmsToGateway } from "../../services/sms/sms.services";
 import { AppError } from "../../middleware/appError.middleware";
 import { AgentEditDetails, CheckUniqueInfoParams, CheckUniqueInfoResponse, GetMasterlistParams, GetPendingAgentParams, GetRemainingSalesResponse, GetTransactionParams, ListParams, PromotionPayload, RegisterAgentApiPayload, TransactionHistParams, UpdateAdminAccSchema, UpdateAgentAccSchema, UpdateAgentDetailsPayload } from "@repo/shared";
+import { sendAgentActivationNotifications } from "./helper/sendAgentActivationNotification.helper";
+import { activateRegisteredAgent } from "./helper/activateRegisteredAgent.helper";
+import { createAgentRegistrationLog } from "./helper/createAgentRegistrationLogs.helper";
 
 
 
@@ -207,11 +210,222 @@ export const searchBranchs = async (
 
 
 
+// export const registerAgent = async (
+//   payload: RegisterAgentApiPayload,
+//   profilePhotoPath: string,
+//   governmentIdPath: string
+// ) => {
+//   const agentCode =
+//     payload.agentQrCode?.trim();
+
+//   if (!agentCode) {
+//     throw new Error(
+//       "Agent QR code is required."
+//     );
+//   }
+
+//   const username =
+//     payload.username.trim();
+
+//   if (!username) {
+//     throw new Error(
+//       "Username is required."
+//     );
+//   }
+
+//   const now = new Date();
+
+//   const isGracePeriod =
+//     now.getDate() > 12;
+
+//   return prisma.$transaction(
+//     async (tx) => {
+//       const branch =
+//         await tx.branch.findUnique({
+//           where: {
+//             branchCode:
+//               payload.branchCode,
+//           },
+//           select: {
+//             branchCode: true,
+//           },
+//         });
+
+//       if (!branch) {
+//         throw new Error(
+//           "Selected branch does not exist."
+//         );
+//       }
+
+
+//       const [
+//         existingUsername,
+//         existingQR,
+//       ] = await Promise.all([
+//         tx.agent.findUnique({
+//           where: {
+//             username,
+//           },
+//           select: {
+//             id: true,
+//           },
+//         }),
+
+//         tx.agent.findUnique({
+//           where: {
+//             agentCode,
+//           },
+//           select: {
+//             id: true,
+//           },
+//         }),
+//       ]);
+
+//       if (existingUsername) {
+//         throw new Error(
+//           "Username already exists."
+//         );
+//       }
+
+//       if (existingQR) {
+//         throw new Error(
+//           "QR Code already exists. Please generate again."
+//         );
+//       }
+
+//       // if (
+//       //   payload.selectedAgentLevel ===
+//       //   AgentLevel.L1
+//       // ) {
+//       //   const l1AgentCount =
+//       //     await tx.agentBranch.count({
+//       //       where: {
+//       //         branchId: branch.branchCode,
+
+//       //         agent: {
+//       //           level:
+//       //             AgentLevel.L1,
+
+//       //           status: {
+//       //             in: [
+//       //               AgentStatus.PENDING,
+//       //               AgentStatus.ACTIVE,
+//       //               AgentStatus.EXPIRED,
+//       //             ],
+//       //           },
+//       //         },
+//       //       },
+//       //     });
+
+//       //   if (l1AgentCount >= 5) {
+//       //       throw new AppError(
+//       //         "This branch has already reached the maximum limit of 10 L1 agents.",
+//       //         409
+//       //       );
+//       //   }
+//       // }
+
+//   const agent =
+//     await tx.agent.create({
+//       data: {
+//         agentCode,
+
+//         profilePicture:
+//           profilePhotoPath,
+
+//         governmentId:
+//           governmentIdPath,
+
+//         username,
+
+//         fullName:
+//           payload.agentName
+//             .trim()
+//             .toLowerCase()
+//             .replace(
+//               /\b\w/g,
+//               (character) =>
+//                 character.toUpperCase()
+//             ),
+
+//         gender:
+//           payload.agentGender,
+
+//         birthDate:
+//           payload.dateBirth,
+
+//         address:
+//           payload.agentAdd,
+
+//         email:
+//           payload.email,
+
+//         telephone:
+//           payload.agentTel,
+
+//         SecondaryTel:
+//           payload.agentSecTel,
+
+//         status:
+//           AgentStatus.PENDING,
+
+//         level:
+//           payload.selectedAgentLevel as AgentLevel,
+
+//         parentAgentId:
+//           payload.parentAgentId ||
+//           null,
+//       },
+//     });
+
+//       await Promise.all([
+//         tx.agentBranch.create({
+//           data: {
+//             agentId: agent.id,
+//             branchId: branch.branchCode,
+//           },
+//         }),
+
+//         tx.agentNotification.create({
+//           data: {
+//             agentId: agent.id,
+
+//             type:
+//               NotificationType.AGENT_REGISTRATION,
+
+//             title:
+//               "NEW AGENT",
+
+//             message:
+//               isGracePeriod
+//                 ? "You're now registered as an agent. Your account is currently under grace period. Your first active maintenance cycle will start next month."
+//                 : "You're now registered as an agent. Your maintenance cycle is now active for this month.",
+//           },
+//         }),
+//       ]);
+
+//       return {
+//         agent,
+//         branch: {
+//           id: branch.branchCode,
+//           branchCode:
+//             branch.branchCode,
+//         },
+//       };
+//     }
+//   );
+// };
+
 export const registerAgent = async (
   payload: RegisterAgentApiPayload,
   profilePhotoPath: string,
-  governmentIdPath: string
+  governmentIdPath: string,
+  performedById?: number
 ) => {
+  // ==========================================
+  // 1. VALIDATE REGISTRATION DETAILS
+  // ==========================================
+
   const agentCode =
     payload.agentQrCode?.trim();
 
@@ -230,19 +444,74 @@ export const registerAgent = async (
     );
   }
 
+  const agentLevel =
+    payload.selectedAgentLevel as AgentLevel;
+
+  if (
+    !Object.values(AgentLevel).includes(
+      agentLevel
+    )
+  ) {
+    throw new Error(
+      "Invalid agent level."
+    );
+  }
+
+  const parentAgentId =
+    payload.parentAgentId?.trim() || null;
+
   const now = new Date();
 
-  const isGracePeriod =
-    now.getDate() > 12;
+  // ==========================================
+  // REGISTRATION LIMIT CONFIGURATION
+  // ==========================================
 
-  return prisma.$transaction(
+  const MAX_L1_AGENTS = 10;
+
+  const MAX_L2_DOWNLINES = 10;
+
+  const MAX_L3_DOWNLINES = 10;
+
+  // ==========================================
+  // COUNTABLE AGENT STATUSES
+  // ==========================================
+
+  const countableStatuses = [
+    AgentStatus.ACTIVE,
+    AgentStatus.EXPIRED,
+    AgentStatus.PROBATION,
+    AgentStatus.PENDING,
+  ];
+
+  // ==========================================
+  // 2. GENERATE TEMPORARY PASSWORD
+  // ==========================================
+
+  const temporaryPassword =
+    generateTemporaryPassword(8);
+
+  const hashedPassword =
+    await bcrypt.hash(
+      temporaryPassword,
+      10
+    );
+
+  // ==========================================
+  // 3. DATABASE TRANSACTION
+  // ==========================================
+
+  const result = await prisma.$transaction(
     async (tx) => {
+      // ======================================
+      // 4. VALIDATE BRANCH
+      // ======================================
+
       const branch =
         await tx.branch.findUnique({
           where: {
-            branchCode:
-              payload.branchCode,
+            branchCode: payload.branchCode,
           },
+
           select: {
             branchCode: true,
           },
@@ -254,6 +523,9 @@ export const registerAgent = async (
         );
       }
 
+      // ======================================
+      // 5. CHECK DUPLICATE USERNAME AND QR
+      // ======================================
 
       const [
         existingUsername,
@@ -263,6 +535,7 @@ export const registerAgent = async (
           where: {
             username,
           },
+
           select: {
             id: true,
           },
@@ -272,6 +545,7 @@ export const registerAgent = async (
           where: {
             agentCode,
           },
+
           select: {
             id: true,
           },
@@ -290,129 +564,455 @@ export const registerAgent = async (
         );
       }
 
-      if (
-        payload.selectedAgentLevel ===
-        AgentLevel.L1
-      ) {
-        const l1AgentCount =
+      // ======================================
+      // 6. INITIALIZE REGISTRATION VARIABLES
+      // ======================================
+
+      let requiresApproval = false;
+
+      let l1AgentCount: number | null = null;
+
+      let l1AgentLimit: number | null = null;
+
+      let downlineCount: number | null = null;
+
+      let downlineLimit: number | null = null;
+
+      let registrationReason: AgentRegistrationReason;
+
+      let registrationDescription: string;
+
+      // ======================================
+      // 7. L1 REGISTRATION - BRANCH LIMIT
+      // ======================================
+
+      if (agentLevel === AgentLevel.L1) {
+        l1AgentLimit = MAX_L1_AGENTS;
+
+        // ------------------------------------
+        // COUNT EXISTING L1 AGENTS IN BRANCH
+        // ------------------------------------
+
+        l1AgentCount =
           await tx.agentBranch.count({
             where: {
               branchId: branch.branchCode,
 
               agent: {
-                level:
-                  AgentLevel.L1,
+                level: AgentLevel.L1,
 
                 status: {
-                  in: [
-                    AgentStatus.PENDING,
-                    AgentStatus.ACTIVE,
-                  ],
+                  in: countableStatuses,
                 },
               },
             },
           });
 
-        if (l1AgentCount >= 10) {
-            throw new AppError(
-              "This branch has already reached the maximum limit of 10 L1 agents.",
-              409
-            );
-        }
+        // ------------------------------------
+        // CHECK BRANCH LIMIT
+        // ------------------------------------
+
+        requiresApproval =
+          l1AgentCount >= l1AgentLimit;
+
+        // ------------------------------------
+        // DETERMINE REGISTRATION REASON
+        // ------------------------------------
+
+        registrationReason = requiresApproval
+          ? AgentRegistrationReason.L1_BRANCH_LIMIT_REACHED
+          : AgentRegistrationReason.WITHIN_BRANCH_LIMIT;
+
+        // ------------------------------------
+        // GENERATE REGISTRATION DESCRIPTION
+        // ------------------------------------
+
+        registrationDescription =
+          requiresApproval
+            ? `Branch ${branch.branchCode} already has ${l1AgentCount} existing L1 agents. The automatic approval limit is ${l1AgentLimit}. Administrator approval is required.`
+            : `Branch ${branch.branchCode} has ${l1AgentCount} existing L1 agents. This registration is within the automatic approval limit of ${l1AgentLimit}.`;
       }
 
-  const agent =
-    await tx.agent.create({
-      data: {
-        agentCode,
+      // ======================================
+      // 8. L2 AND L3 - DOWNLINE LIMIT
+      // ======================================
 
-        profilePicture:
-          profilePhotoPath,
+      else {
+        // ------------------------------------
+        // PARENT AGENT IS REQUIRED
+        // ------------------------------------
 
-        governmentId:
-          governmentIdPath,
+        if (!parentAgentId) {
+          throw new Error(
+            "Parent agent is required for L2 and L3 registrations."
+          );
+        }
 
-        username,
+        // ------------------------------------
+        // DETERMINE EXPECTED PARENT LEVEL
+        // ------------------------------------
 
-        fullName:
-          payload.agentName
-            .trim()
-            .toLowerCase()
-            .replace(
-              /\b\w/g,
-              (character) =>
-                character.toUpperCase()
-            ),
+        const expectedParentLevel =
+          agentLevel === AgentLevel.L2
+            ? AgentLevel.L1
+            : AgentLevel.L2;
 
-        gender:
-          payload.agentGender,
+        // ------------------------------------
+        // RETRIEVE PARENT AGENT
+        // ------------------------------------
 
-        birthDate:
-          payload.dateBirth,
+        const parentAgent =
+          await tx.agent.findUnique({
+            where: {
+              id: parentAgentId,
+            },
 
-        address:
-          payload.agentAdd,
+            select: {
+              id: true,
 
-        email:
-          payload.email,
+              agentCode: true,
 
-        telephone:
-          payload.agentTel,
+              fullName: true,
 
-        SecondaryTel:
-          payload.agentSecTel,
+              level: true,
+            },
+          });
 
-        status:
-          AgentStatus.PENDING,
+        if (!parentAgent) {
+          throw new Error(
+            "Selected parent agent does not exist."
+          );
+        }
 
-        level:
-          payload.selectedAgentLevel as AgentLevel,
+        // ------------------------------------
+        // VALIDATE PARENT AGENT LEVEL
+        // ------------------------------------
 
-        parentAgentId:
-          payload.parentAgentId ||
-          null,
-      },
-    });
+        if (
+          parentAgent.level !==
+          expectedParentLevel
+        ) {
+          throw new Error(
+            `${agentLevel} agents must be registered under a ${expectedParentLevel} parent agent.`
+          );
+        }
 
-      await Promise.all([
-        tx.agentBranch.create({
+        // ------------------------------------
+        // DETERMINE DOWNLINE LIMIT
+        // ------------------------------------
+
+        downlineLimit =
+          agentLevel === AgentLevel.L2
+            ? MAX_L2_DOWNLINES
+            : MAX_L3_DOWNLINES;
+
+        // ------------------------------------
+        // COUNT DIRECT DOWNLINES
+        // ------------------------------------
+
+        downlineCount =
+          await tx.agent.count({
+            where: {
+              parentAgentId:
+                parentAgent.id,
+
+              level: agentLevel,
+
+              status: {
+                in: countableStatuses,
+              },
+            },
+          });
+
+        // ------------------------------------
+        // CHECK DOWNLINE LIMIT
+        // ------------------------------------
+
+        requiresApproval =
+          downlineCount >= downlineLimit;
+
+        // ------------------------------------
+        // DETERMINE REGISTRATION REASON
+        // ------------------------------------
+
+        if (requiresApproval) {
+          registrationReason =
+            agentLevel === AgentLevel.L2
+              ? AgentRegistrationReason.L2_DOWNLINE_LIMIT_REACHED
+              : AgentRegistrationReason.L3_DOWNLINE_LIMIT_REACHED;
+        } else {
+          registrationReason =
+            AgentRegistrationReason.WITHIN_DOWNLINE_LIMIT;
+        }
+
+        // ------------------------------------
+        // GENERATE REGISTRATION DESCRIPTION
+        // ------------------------------------
+
+        registrationDescription =
+          requiresApproval
+            ? `${parentAgent.fullName} (${parentAgent.agentCode}) already has ${downlineCount} existing direct ${agentLevel} downlines. The automatic approval limit is ${downlineLimit}. Administrator approval is required.`
+            : `${parentAgent.fullName} (${parentAgent.agentCode}) has ${downlineCount} existing direct ${agentLevel} downlines. This registration is within the automatic approval limit of ${downlineLimit}.`;
+      }
+
+      // ======================================
+      // 9. DETERMINE INITIAL AGENT STATUS
+      // ======================================
+
+      const initialStatus = requiresApproval
+        ? AgentStatus.PENDING
+        : AgentStatus.ACTIVE;
+
+      // ======================================
+      // 10. CREATE AGENT
+      // ======================================
+
+      const agent =
+        await tx.agent.create({
           data: {
-            agentId: agent.id,
-            branchId: branch.branchCode,
+            agentCode,
+
+            profilePicture:
+              profilePhotoPath,
+
+            governmentId:
+              governmentIdPath,
+
+            username,
+
+            fullName:
+              payload.agentName
+                .trim()
+                .toLowerCase()
+                .replace(
+                  /\b\w/g,
+                  (character) =>
+                    character.toUpperCase()
+                ),
+
+            gender:
+              payload.agentGender,
+
+            birthDate:
+              payload.dateBirth,
+
+            address:
+              payload.agentAdd,
+
+            email:
+              payload.email,
+
+            telephone:
+              payload.agentTel,
+
+            SecondaryTel:
+              payload.agentSecTel,
+
+            status:
+              initialStatus,
+
+            level:
+              agentLevel,
+
+            parentAgentId:
+              agentLevel === AgentLevel.L1
+                ? null
+                : parentAgentId,
           },
-        }),
+        });
 
-        tx.agentNotification.create({
+      // ======================================
+      // 11. ASSIGN AGENT TO BRANCH
+      // ======================================
+
+      await tx.agentBranch.create({
+        data: {
+          agentId: agent.id,
+
+          branchId: branch.branchCode,
+        },
+      });
+
+      // ======================================
+      // 12. CREATE REGISTRATION AUDIT LOG
+      // ======================================
+
+      await createAgentRegistrationLog(
+        tx,
+        {
+          agentId: agent.id,
+
+          branchId:
+            branch.branchCode,
+
+          agentLevel:
+            agent.level,
+
+          action: requiresApproval
+            ? "PENDING_APPROVAL"
+            : "AUTO_APPROVED",
+
+          reason:
+            registrationReason,
+
+          description:
+            registrationDescription,
+
+          previousStatus:
+            null,
+
+          newStatus:
+            initialStatus,
+
+          // ----------------------------------
+          // L1 BRANCH LIMIT INFORMATION
+          // ----------------------------------
+
+          l1AgentCount,
+
+          l1AgentLimit,
+
+          // ----------------------------------
+          // L2 / L3 DOWNLINE INFORMATION
+          // ----------------------------------
+
+          downlineCount,
+
+          downlineLimit,
+
+          parentAgentId:
+            agentLevel === AgentLevel.L1
+              ? null
+              : parentAgentId,
+
+          // ----------------------------------
+          // REGISTERING USER
+          // ----------------------------------
+
+          performedById:
+            performedById ?? null,
+        }
+      );
+
+      // ======================================
+      // 13. REGISTRATION REQUIRES APPROVAL
+      // ======================================
+
+      if (requiresApproval) {
+        await tx.agentNotification.create({
           data: {
-            agentId: agent.id,
+            agentId:
+              agent.id,
 
             type:
               NotificationType.AGENT_REGISTRATION,
 
             title:
-              "NEW AGENT",
+              "REGISTRATION PENDING",
 
             message:
-              isGracePeriod
-                ? "You're now registered as an agent. Your account is currently under grace period. Your first active maintenance cycle will start next month."
-                : "You're now registered as an agent. Your maintenance cycle is now active for this month.",
+              registrationDescription,
           },
-        }),
-      ]);
+        });
+
+        return {
+          agent,
+
+          branch: {
+            id:
+              branch.branchCode,
+
+            branchCode:
+              branch.branchCode,
+          },
+
+          requiresApproval: true,
+
+          activation: null,
+        };
+      }
+
+      // ======================================
+      // 14. AUTOMATIC AGENT ACTIVATION
+      // ======================================
+
+      const activation =
+        await activateRegisteredAgent(
+          tx,
+          agent.id,
+          hashedPassword,
+          now
+        );
 
       return {
-        agent,
+        agent:
+          activation.agent,
+
         branch: {
-          id: branch.branchCode,
+          id:
+            branch.branchCode,
+
           branchCode:
             branch.branchCode,
         },
+
+        requiresApproval: false,
+
+        activation,
       };
+    },
+
+    {
+      isolationLevel: "Serializable",
     }
   );
+
+  // ==========================================
+  // 15. SEND ACTIVATION NOTIFICATIONS
+  // ==========================================
+
+    // console.log("[Registration Result]", {
+    //   agentId: result.agent.id,
+    //   status: result.agent.status,
+    //   requiresApproval: result.requiresApproval,
+    //   hasActivation: Boolean(result.activation),
+    //   hasPhone: Boolean(result.activation?.phone),
+    // });
+
+    // if (result.activation) {
+    //   console.log("[Registration] Sending activation notifications...");
+
+    //   await sendAgentActivationNotifications(
+    //     result.activation,
+    //     temporaryPassword
+    //   );
+    // }
+    if (result.activation) {
+      await sendAgentActivationNotifications(
+        result.activation,
+        temporaryPassword
+      );
+    }
+
+  // ==========================================
+  // 16. RETURN REGISTRATION RESULT
+  // ==========================================
+
+  return {
+    agent:
+      result.agent,
+
+    branch:
+      result.branch,
+
+    requiresApproval:
+      result.requiresApproval,
+
+    message: result.requiresApproval
+      ? "Agent registered successfully and is pending admin approval."
+      : "Agent registered and activated successfully.",
+  };
 };
-
-
 
 
 export const agentTransactions = async ({
@@ -722,194 +1322,553 @@ export const getAllPendingReg = async ({
 };
 
 
+// export const updateAgentRegistration = async (
+//   agentId: string,
+//   status: "ACTIVE" | "REJECTED"
+// ) => {
+//   const now = new Date();
+
+//   const currentMonth = now.getMonth() + 1;
+//   const currentYear = now.getFullYear();
+//   const currentDay = now.getDate();
+
+//   const isGracePeriod = currentDay > 12;
+
+//   const cycleStartDate = new Date(
+//     currentYear,
+//     currentMonth - 1,
+//     1
+//   );
+
+//   const cycleEndDate = new Date(
+//     currentYear,
+//     currentMonth,
+//     0,
+//     23,
+//     59,
+//     59
+//   );
+
+//   const temporaryPassword =
+//     generateTemporaryPassword(8);
+
+//   /*
+//    * Generate the hash before opening the transaction.
+//    * This avoids keeping the database transaction open
+//    * while bcrypt performs CPU-intensive work.
+//    */
+//   const hashedPassword = await bcrypt.hash(
+//     temporaryPassword,
+//     10
+//   );
+
+//   const result = await prisma.$transaction(
+//     async (tx) => {
+//       const agent = await tx.agent.update({
+//         where: {
+//           id: agentId,
+//         },
+//         data: {
+//           status,
+//         },
+//       });
+
+//       let shouldSendApprovalEmail = false;
+
+//       if (
+//         status === "ACTIVE" &&
+//         ["L1", "L2"].includes(agent.level)
+//       ) {
+
+//       const [
+//         existingUserByAgent,
+//         existingUserByEmail,
+//         existingUserByUsername,
+//       ] = await Promise.all([
+//         tx.user.findUnique({
+//           where: {
+//             agentId: agent.id,
+//           },
+//         }),
+
+//         agent.email
+//           ? tx.user.findUnique({
+//               where: {
+//                 email: agent.email,
+//               },
+//             })
+//           : Promise.resolve(null),
+
+//         agent.username
+//           ? tx.user.findUnique({
+//               where: {
+//                 username: agent.username,
+//               },
+//             })
+//           : Promise.resolve(null),
+//       ]);
+
+//         if (existingUserByAgent) {
+//           await Promise.all([
+//             tx.user.update({
+//               where: {
+//                 id: existingUserByAgent.id,
+//               },
+
+//               data: {
+//                 isActive: true,
+//               },
+//             }),
+
+//             tx.agentNotification.create({
+//               data: {
+//                 agentId: agent.id,
+
+//                 type:
+//                   NotificationType.REACTIVATION_REQUEST,
+
+//                 title: "ACCOUNT APPROVED",
+
+//                 message:
+//                   "Your account has been reactivated.",
+//               },
+//             }),
+//           ]);
+//         } else {
+//           /*
+//           * Another user already owns this email.
+//           */
+//           if (existingUserByEmail) {
+//             throw new Error(
+//               `EMAIL_ALREADY_IN_USE:${agent.email}`
+//             );
+//           }
+
+//           /*
+//           * Another user already owns this username.
+//           */
+//           if (existingUserByUsername) {
+//             throw new Error(
+//               `USERNAME_ALREADY_IN_USE:${agent.username}`
+//             );
+//           }
+
+//           const agentRole =
+//             await tx.role.findUnique({
+//               where: {
+//                 name: "AGENT_ACC",
+//               },
+//             });
+
+//           if (!agentRole) {
+//             throw new Error(
+//               "AGENT_ACC role not found"
+//             );
+//           }
+
+//           await Promise.all([
+//             tx.user.create({
+//               data: {
+//                 email: agent.email,
+
+//                 name: agent.fullName,
+
+//                 username: agent.username,
+
+//                 password: hashedPassword,
+
+//                 isActive: true,
+
+//                 agentId: agent.id,
+
+//                 roles: {
+//                   create: [
+//                     {
+//                       roleId: agentRole.id,
+//                     },
+//                   ],
+//                 },
+//               },
+//             }),
+
+//             tx.agentNotification.create({
+//               data: {
+//                 agentId: agent.id,
+
+//                 type:
+//                   NotificationType.AGENT_REGISTRATION,
+
+//                 title: "ACCOUNT APPROVED",
+
+//                 message:
+//                   `Your account has been approved. Username: ${agent.username}`,
+//               },
+//             }),
+//           ]);
+
+//           shouldSendApprovalEmail =
+//             Boolean(agent.email);
+//         } 
+//       } else {
+//         await tx.agentNotification.create({
+//           data: {
+//             agentId: agent.id,
+
+//             type:
+//               NotificationType.AGENT_REGISTRATION,
+
+//             title: "AGENT REGISTERED",
+
+//             message:
+//               "You're now registered as an Agent.",
+//           },
+//         });
+//       }
+
+//       /*
+//        * This keeps your original maintenance-cycle logic:
+//        * a cycle is created regardless of level/status.
+//        */
+//       await tx.agentMaintenanceCycle.create({
+//         data: {
+//           agentId: agent.id,
+
+//           cycleMonth: currentMonth,
+
+//           cycleYear: currentYear,
+
+//           cycleStartDate,
+
+//           cycleEndDate,
+
+//           requiredSales:
+//             isGracePeriod ? 0 : 1,
+
+//           completedSales: 0,
+
+//           remainingSales:
+//             isGracePeriod ? 0 : 1,
+
+//           isCompleted: isGracePeriod,
+
+//           isFirstCycle: true,
+
+//           status:
+//             isGracePeriod
+//               ? "GRACE"
+//               : "ACTIVE",
+//         },
+//       });
+
+//       const phone =
+//         agent.telephone ||
+//         agent.SecondaryTel ||
+//         null;
+
+//       return {
+//         agent,
+//         phone,
+//         shouldSendApprovalEmail,
+//       };
+//     }
+//   );
+
+//   /*
+//    * Email and SMS are external network operations.
+//    * Run them after the database transaction commits.
+//    */
+//   const externalTasks: Promise<unknown>[] = [];
+
+//   if (
+//     result.shouldSendApprovalEmail &&
+//     result.agent.email
+//   ) {
+//     externalTasks.push(
+//       sendAgentApprovalEmail(
+//         result.agent.email,
+//         result.agent.fullName,
+//         result.agent.username,
+//         temporaryPassword
+//       )
+//     );
+//   }
+
+//   if (result.phone) {
+//     const smsMessage = `You're now registered as an agent. Your account ${
+//       isGracePeriod
+//         ? "is currently under grace period. Your first active maintenance cycle will start next month."
+//         : "is now active and ready to begin processing sales."
+//     }
+
+//     Please access our website to view your credit points and account details.
+
+//     https://jamerogroupofcompanies.site/
+
+//     Username: ${result.agent.username}
+//     Temporary Password: ${temporaryPassword}
+
+//     Please log in and change your password after your first login.`;
+
+//         externalTasks.push(
+//           sendSmsToGateway(
+//             result.phone,
+//             smsMessage
+//           )
+//         );
+//   }
+
+//   /*
+//    * Email and SMS run simultaneously instead of
+//    * waiting for one before starting the other.
+//    */
+//   if (externalTasks.length > 0) {
+//     await Promise.all(externalTasks);
+//   }
+
+//   return result.agent;
+// };
+
 export const updateAgentRegistration = async (
   agentId: string,
-  status: "ACTIVE" | "REJECTED"
+  status: "ACTIVE" | "REJECTED",
+  performedById: number
 ) => {
+  // ==========================================
+  // 1. VALIDATE REQUESTED STATUS
+  // ==========================================
+
+  if (
+    status !== "ACTIVE" &&
+    status !== "REJECTED"
+  ) {
+    throw new Error(
+      "Invalid registration status."
+    );
+  }
+
   const now = new Date();
 
-  const currentMonth = now.getMonth() + 1;
-  const currentYear = now.getFullYear();
-  const currentDay = now.getDate();
-
-  const isGracePeriod = currentDay > 12;
-
-  const cycleStartDate = new Date(
-    currentYear,
-    currentMonth - 1,
-    1
-  );
-
-  const cycleEndDate = new Date(
-    currentYear,
-    currentMonth,
-    0,
-    23,
-    59,
-    59
-  );
+  // ==========================================
+  // 2. GENERATE TEMPORARY PASSWORD
+  // ==========================================
 
   const temporaryPassword =
-    generateTemporaryPassword(8);
+    status === "ACTIVE"
+      ? generateTemporaryPassword(8)
+      : "";
 
-  /*
-   * Generate the hash before opening the transaction.
-   * This avoids keeping the database transaction open
-   * while bcrypt performs CPU-intensive work.
-   */
-  const hashedPassword = await bcrypt.hash(
-    temporaryPassword,
-    10
-  );
+  const hashedPassword =
+    status === "ACTIVE"
+      ? await bcrypt.hash(
+          temporaryPassword,
+          10
+        )
+      : "";
+
+  // ==========================================
+  // 3. DATABASE TRANSACTION
+  // ==========================================
 
   const result = await prisma.$transaction(
     async (tx) => {
-      const agent = await tx.agent.update({
-        where: {
-          id: agentId,
-        },
-        data: {
-          status,
-        },
-      });
+      // ======================================
+      // 4. RETRIEVE AGENT
+      // ======================================
 
-      let shouldSendApprovalEmail = false;
+      const existingAgent =
+        await tx.agent.findUnique({
+          where: {
+            id: agentId,
+          },
+        });
+
+      if (!existingAgent) {
+        throw new Error(
+          "Agent not found."
+        );
+      }
+
+      // ======================================
+      // 5. VALIDATE REGISTRATION STATUS
+      // ======================================
 
       if (
-        status === "ACTIVE" &&
-        ["L1", "L2"].includes(agent.level)
+        existingAgent.status !==
+        AgentStatus.PENDING
       ) {
+        throw new AppError(
+          "Only pending agent registrations can be approved or rejected.",
+          409
+        );
+      }
 
-      const [
-        existingUserByAgent,
-        existingUserByEmail,
-        existingUserByUsername,
-      ] = await Promise.all([
-        tx.user.findUnique({
+      // ======================================
+      // 6. RETRIEVE ORIGINAL REGISTRATION LOG
+      // ======================================
+
+      const pendingRegistrationLog =
+        await tx.agentRegistrationLog.findFirst({
           where: {
-            agentId: agent.id,
+            agentId,
+
+            action: "PENDING_APPROVAL",
           },
-        }),
 
-        agent.email
-          ? tx.user.findUnique({
-              where: {
-                email: agent.email,
-              },
-            })
-          : Promise.resolve(null),
+          orderBy: {
+            createdAt: "desc",
+          },
 
-        agent.username
-          ? tx.user.findUnique({
-              where: {
-                username: agent.username,
-              },
-            })
-          : Promise.resolve(null),
-      ]);
+          select: {
+            id: true,
 
-        if (existingUserByAgent) {
-          await Promise.all([
-            tx.user.update({
-              where: {
-                id: existingUserByAgent.id,
-              },
+            branchId: true,
 
-              data: {
-                isActive: true,
-              },
-            }),
+            reason: true,
 
-            tx.agentNotification.create({
-              data: {
-                agentId: agent.id,
+            description: true,
 
-                type:
-                  NotificationType.REACTIVATION_REQUEST,
+            l1AgentCount: true,
 
-                title: "ACCOUNT APPROVED",
+            l1AgentLimit: true,
+          },
+        });
 
-                message:
-                  "Your account has been reactivated.",
-              },
-            }),
-          ]);
-        } else {
-          /*
-          * Another user already owns this email.
-          */
-          if (existingUserByEmail) {
-            throw new Error(
-              `EMAIL_ALREADY_IN_USE:${agent.email}`
-            );
-          }
+      // ======================================
+      // 7. DETERMINE REGISTRATION BRANCH
+      // ======================================
 
-          /*
-          * Another user already owns this username.
-          */
-          if (existingUserByUsername) {
-            throw new Error(
-              `USERNAME_ALREADY_IN_USE:${agent.username}`
-            );
-          }
+      /*
+       * Newly registered agents will have
+       * a pending registration log.
+       *
+       * Existing pending agents registered
+       * before the logging feature may not
+       * have one.
+       */
 
-          const agentRole =
-            await tx.role.findUnique({
-              where: {
-                name: "AGENT_ACC",
-              },
-            });
+      let branchId =
+        pendingRegistrationLog?.branchId;
 
-          if (!agentRole) {
-            throw new Error(
-              "AGENT_ACC role not found"
-            );
-          }
+      if (!branchId) {
+        const assignedBranches =
+          await tx.agentBranch.findMany({
+            where: {
+              agentId,
+            },
 
-          await Promise.all([
-            tx.user.create({
-              data: {
-                email: agent.email,
+            select: {
+              branchId: true,
+            },
 
-                name: agent.fullName,
+            take: 2,
+          });
 
-                username: agent.username,
+        if (assignedBranches.length === 0) {
+          throw new AppError(
+            "Agent registration branch not found.",
+            409
+          );
+        }
 
-                password: hashedPassword,
+        if (assignedBranches.length > 1) {
+          throw new AppError(
+            "Unable to determine the original registration branch.",
+            409
+          );
+        }
 
-                isActive: true,
+        branchId =
+          assignedBranches[0]!.branchId;
+      }
 
-                agentId: agent.id,
+      // ======================================
+      // 8. CLAIM PENDING REGISTRATION
+      // ======================================
 
-                roles: {
-                  create: [
-                    {
-                      roleId: agentRole.id,
-                    },
-                  ],
-                },
-              },
-            }),
+      const updated =
+        await tx.agent.updateMany({
+          where: {
+            id: agentId,
 
-            tx.agentNotification.create({
-              data: {
-                agentId: agent.id,
+            status: AgentStatus.PENDING,
+          },
 
-                type:
-                  NotificationType.AGENT_REGISTRATION,
+          data: {
+            status,
+          },
+        });
 
-                title: "ACCOUNT APPROVED",
+      if (updated.count !== 1) {
+        throw new AppError(
+          "This registration has already been processed.",
+          409
+        );
+      }
 
-                message:
-                  `Your account has been approved. Username: ${agent.username}`,
-              },
-            }),
-          ]);
+      // ======================================
+      // 9. CREATE ADMIN DECISION LOG
+      // ======================================
 
-          shouldSendApprovalEmail =
-            Boolean(agent.email);
-        } 
-      } else {
+      const isApproved =
+        status === "ACTIVE";
+
+      const decisionDescription =
+        isApproved
+          ? `Agent registration for ${existingAgent.fullName} was manually approved by an administrator.`
+          : `Agent registration for ${existingAgent.fullName} was rejected by an administrator.`;
+
+      await createAgentRegistrationLog(
+        tx,
+        {
+          agentId,
+
+          branchId,
+
+          agentLevel:
+            existingAgent.level,
+
+          action: isApproved
+            ? "MANUALLY_APPROVED"
+            : "REJECTED",
+
+          reason: isApproved
+            ? "ADMIN_APPROVAL"
+            : "ADMIN_REJECTION",
+
+          description:
+            decisionDescription,
+
+          previousStatus:
+            AgentStatus.PENDING,
+
+          newStatus: isApproved
+            ? AgentStatus.ACTIVE
+            : AgentStatus.REJECTED,
+
+          l1AgentCount:
+            pendingRegistrationLog?.l1AgentCount ??
+            null,
+
+          l1AgentLimit:
+            pendingRegistrationLog?.l1AgentLimit ??
+            null,
+
+          performedById,
+        }
+      );
+
+      // ======================================
+      // 10. REJECT REGISTRATION
+      // ======================================
+
+      if (status === "REJECTED") {
+        const agent =
+          await tx.agent.findUniqueOrThrow({
+            where: {
+              id: agentId,
+            },
+          });
+
         await tx.agentNotification.create({
           data: {
             agentId: agent.id,
@@ -917,116 +1876,59 @@ export const updateAgentRegistration = async (
             type:
               NotificationType.AGENT_REGISTRATION,
 
-            title: "AGENT REGISTERED",
+            title:
+              "REGISTRATION REJECTED",
 
             message:
-              "You're now registered as an Agent.",
+              "Your agent registration has been rejected. Please contact your branch for further assistance.",
           },
         });
+
+        return {
+          agent,
+
+          activation: null,
+        };
       }
 
-      /*
-       * This keeps your original maintenance-cycle logic:
-       * a cycle is created regardless of level/status.
-       */
-      await tx.agentMaintenanceCycle.create({
-        data: {
-          agentId: agent.id,
+      // ======================================
+      // 11. APPROVE AND ACTIVATE REGISTRATION
+      // ======================================
 
-          cycleMonth: currentMonth,
-
-          cycleYear: currentYear,
-
-          cycleStartDate,
-
-          cycleEndDate,
-
-          requiredSales:
-            isGracePeriod ? 0 : 1,
-
-          completedSales: 0,
-
-          remainingSales:
-            isGracePeriod ? 0 : 1,
-
-          isCompleted: isGracePeriod,
-
-          isFirstCycle: true,
-
-          status:
-            isGracePeriod
-              ? "GRACE"
-              : "ACTIVE",
-        },
-      });
-
-      const phone =
-        agent.telephone ||
-        agent.SecondaryTel ||
-        null;
+      const activation =
+        await activateRegisteredAgent(
+          tx,
+          agentId,
+          hashedPassword,
+          now
+        );
 
       return {
-        agent,
-        phone,
-        shouldSendApprovalEmail,
+        agent: activation.agent,
+
+        activation,
       };
     }
   );
 
-  /*
-   * Email and SMS are external network operations.
-   * Run them after the database transaction commits.
-   */
-  const externalTasks: Promise<unknown>[] = [];
+  // ==========================================
+  // 12. SEND ACTIVATION NOTIFICATIONS
+  // ==========================================
 
-  if (
-    result.shouldSendApprovalEmail &&
-    result.agent.email
-  ) {
-    externalTasks.push(
-      sendAgentApprovalEmail(
-        result.agent.email,
-        result.agent.fullName,
-        result.agent.username,
-        temporaryPassword
-      )
+  if (result.activation) {
+    await sendAgentActivationNotifications(
+      result.activation,
+      temporaryPassword
     );
   }
 
-  if (result.phone) {
-    const smsMessage = `You're now registered as an agent. Your account ${
-      isGracePeriod
-        ? "is currently under grace period. Your first active maintenance cycle will start next month."
-        : "is now active and ready to begin processing sales."
-    }
-
-    Please access our website to view your credit points and account details.
-
-    https://jamerogroupofcompanies.site/
-
-    Username: ${result.agent.username}
-    Temporary Password: ${temporaryPassword}
-
-    Please log in and change your password after your first login.`;
-
-        externalTasks.push(
-          sendSmsToGateway(
-            result.phone,
-            smsMessage
-          )
-        );
-  }
-
-  /*
-   * Email and SMS run simultaneously instead of
-   * waiting for one before starting the other.
-   */
-  if (externalTasks.length > 0) {
-    await Promise.all(externalTasks);
-  }
+  // ==========================================
+  // 13. RETURN UPDATED AGENT
+  // ==========================================
 
   return result.agent;
 };
+
 
 export const droppedOrSuspendedAgentService = async (
   agentId: string,
@@ -3012,4 +3914,144 @@ export const createPromotionRecommendationService = async (
   });
 
   return recommendation;
+};
+
+
+export const getAgentDirectCommissionsService = async (
+  agentId: string,
+  page = 1,
+  limit = 10
+) => {
+  const safePage = Number.isSafeInteger(page)
+    ? Math.max(page, 1)
+    : 1;
+
+  const safeLimit = Number.isSafeInteger(limit)
+    ? Math.min(Math.max(limit, 1), 100)
+    : 10;
+
+  const skip = (safePage - 1) * safeLimit;
+
+  const where = {
+    receiverAgentId: agentId,
+    commissionType: "DIRECT" as const,
+  };
+
+  const [transactions, total, summary] =
+    await Promise.all([
+      prisma.commissionTransaction.findMany({
+        where,
+
+        skip,
+        take: safeLimit,
+
+        orderBy: [
+          { createdAt: "desc" },
+          { id: "desc" },
+        ],
+
+        select: {
+          id: true,
+          commissionType: true,
+          saleAmount: true,
+          commissionAmount: true,
+          percentage: true,
+          remarks: true,
+          createdAt: true,
+
+          commissionScan: {
+            select: {
+              id: true,
+              saleReference: true,
+              scannedAt: true,
+
+              client: {
+                select: {
+                  id: true,
+                  clientName: true,
+                  loanAmount: true,
+                  term: true,
+                  clientStatus: true,
+                  in_date: true,
+                },
+              },
+            },
+          },
+        },
+      }),
+
+      prisma.commissionTransaction.count({
+        where,
+      }),
+
+      prisma.commissionTransaction.aggregate({
+        where,
+        _sum: {
+          saleAmount: true,
+          commissionAmount: true,
+        },
+      }),
+    ]);
+
+  const data = transactions.map((transaction) => {
+    const scan = transaction.commissionScan;
+    const client = scan.client;
+
+    return {
+      id: transaction.id,
+
+      saleReference: scan.saleReference,
+
+      clientId: client.id,
+      clientName: client.clientName,
+
+      loanAmount:
+        client.loanAmount === null
+          ? null
+          : Number(client.loanAmount),
+
+      term: client.term,
+
+      clientStatus: client.clientStatus,
+
+      clientDate: client.in_date,
+
+      scannedAt: scan.scannedAt,
+
+      saleAmount: Number(transaction.saleAmount),
+
+      commissionAmount:
+        Number(transaction.commissionAmount),
+
+      percentage:
+        transaction.percentage === null
+          ? null
+          : Number(transaction.percentage),
+
+      remarks: transaction.remarks,
+
+      createdAt: transaction.createdAt,
+    };
+  });
+
+  return {
+    data,
+
+    summary: {
+      totalTransactions: total,
+
+      totalSaleAmount:
+        Number(summary._sum.saleAmount ?? 0),
+
+      totalCommissionAmount:
+        Number(summary._sum.commissionAmount ?? 0),
+    },
+
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.ceil(total / safeLimit),
+    },
+  };
 };

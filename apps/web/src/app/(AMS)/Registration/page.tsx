@@ -33,6 +33,7 @@ import {
 import LevelBranchStep from "./step/LevelBranchStep";
 import FinalAssessmentStep from "./step/FinalAssessmentStep";
 import PendingRegistration from "./tabs/PendingReg";
+import { useAuth } from "@/components/context/UserContext";
 
 
 
@@ -54,18 +55,26 @@ export default function DashboardPage() {
   const searchParams =
     useSearchParams();
 
-  const initialTab =
-    (searchParams.get(
-      "tab"
-    ) as TABKEY) ??
-    "registration";
+    // ==========================================
+    // AUTHENTICATION & PERMISSIONS
+    // ==========================================
 
+    const { user } = useAuth();
 
+    const canViewPendingRegistration =
+      user?.permissions?.includes("REPORT_VIEW") ?? false;
 
-  const [activeTab, setActiveTab] =
-    useState<TABKEY>(
-      initialTab
-    );
+    const canViewRegistration =
+      !canViewPendingRegistration;
+
+    // ==========================================
+    // ACTIVE TAB
+    // ==========================================
+
+    const activeTab: TABKEY =
+      canViewPendingRegistration
+        ? "pending-registration"
+        : "registration";
 
   const [activeStep, setActiveStep] =
     useState<REGISTRATION_STEP>(
@@ -196,36 +205,47 @@ export default function DashboardPage() {
      TABS
   ========================================= */
 
+  // ==========================================
+  // TAB CONFIGURATION
+  // ==========================================
+
   const TABS: {
     key: TABKEY;
     label: string;
     icon: React.ElementType;
+    visible: boolean;
   }[] = [
     {
       key: "registration",
       label: "Registration",
       icon: UserPlus,
+      visible: canViewRegistration,
     },
     {
       key: "pending-registration",
-      label:
-        "Pending Registrations",
+      label: "Pending Registrations",
       icon: Clock3,
+      visible: canViewPendingRegistration,
     },
- 
   ];
 
+  const visibleTabs = TABS.filter(
+    (tab) => tab.visible
+  );
 
+  const changeTab = (tab: TABKEY) => {
+    // Prevent navigation to unauthorized tabs
+    const isAllowed = visibleTabs.some(
+      (item) => item.key === tab
+    );
 
-  const changeTab = (
-    tab: TABKEY
-  ) => {
-    setActiveTab(tab);
+    if (!isAllowed) {
+      return;
+    }
 
-    const params =
-      new URLSearchParams(
-        searchParams.toString()
-      );
+    const params = new URLSearchParams(
+      searchParams.toString()
+    );
 
     params.set("tab", tab);
 
@@ -237,8 +257,6 @@ export default function DashboardPage() {
     );
   };
 
-
-
   return (
     <div className="w-full flex flex-col gap-y-custom-32 px-custom-32 py-custom-48">
 
@@ -249,19 +267,16 @@ export default function DashboardPage() {
 
       {/* MAIN TABS */}
       <AppsTab
-        tabs={TABS}
+        tabs={visibleTabs}
         activeTab={activeTab}
         changeTab={(key) =>
-          changeTab(
-            key as TABKEY
-          )
+          changeTab(key as TABKEY)
         }
       />
 
       {/* REGISTRATION */}
-      {activeTab ===
-        "registration" && (
-
+        {activeTab === "registration" &&
+      canViewRegistration && (
         <div className="flex flex-col gap-custom-32">
 
           {/* STEP TABS */}
@@ -488,10 +503,10 @@ export default function DashboardPage() {
       )}
 
 
-      {activeTab === "pending-registration" &&(
-        <PendingRegistration/>
+      {activeTab === "pending-registration" &&
+        canViewPendingRegistration && (
+        <PendingRegistration />
       )}
-
     </div>
   );
 }

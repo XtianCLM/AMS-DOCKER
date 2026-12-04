@@ -1,23 +1,36 @@
 "use client";
 
+import type {
+  AgentCredit,
+  AgentCreditReleasedSocketPayload,
+} from "@repo/shared";
 
-import type { AgentCredit } from "@repo/shared";
 import {
   ChevronLeft,
   ChevronRight,
   Search,
   X,
+  CalendarDays,
 } from "lucide-react";
 
 import ReleaseCreditModal from "./ReleaseCreditModal";
-import { useAgentCredits } from "@/hooks/creditReleasing/useCreditReleasing";
-import ModuleHeader from "@/components/ui/commonUi/page.header";
-import { useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 
-import type {
-  AgentCreditReleasedSocketPayload,
-} from "@repo/shared";
+import { useAgentCredits } from
+  "@/hooks/creditReleasing/useCreditReleasing";
+
+import ModuleHeader from
+  "@/components/ui/commonUi/page.header";
+
+import DateRangePicker from "@/components/DateRangePicker";
+
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { useQueryClient } from "@tanstack/react-query";
 
 import { socket } from "@/lib/socket";
 import SweetAlert from "@/components/modal/Swal";
@@ -26,14 +39,6 @@ const PAGE_SIZE = 10;
 
 export default function AgentCreditView() {
   // ==========================================
-  // DATA
-  // ==========================================
-
-  const { data, isLoading, isError } = useAgentCredits();
-
-  const agents = data?.data ?? [];
-
-  // ==========================================
   // STATES
   // ==========================================
 
@@ -41,18 +46,66 @@ export default function AgentCreditView() {
     useState<AgentCredit | null>(null);
 
   const [search, setSearch] = useState("");
-
   const [page, setPage] = useState(1);
 
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
-  
+  // ==========================================
+  // DATE RANGE VALIDATION
+  // ==========================================
+
+  const isValidDateRange =
+    Boolean(startDate) &&
+    Boolean(endDate) &&
+    startDate <= endDate;
+
+  // ==========================================
+  // DATE PICKER VALUE
+  // ==========================================
+
+  const dateRangeValue = useMemo<Date[]>(() => {
+    if (!startDate || !endDate) {
+      return [];
+    }
+
+    return [
+      new Date(`${startDate}T00:00:00`),
+      new Date(`${endDate}T00:00:00`),
+    ];
+  }, [startDate, endDate]);
+
+  // ==========================================
+  // DATA
+  // ==========================================
+
+  const {
+    data,
+    isLoading,
+    isError,
+    isFetching,
+  } = useAgentCredits({
+    startDate,
+    endDate,
+  });
+
+  const agents = isValidDateRange
+    ? data?.data ?? []
+    : [];
+
   const queryClient = useQueryClient();
 
-  // Keep track of the currently opened modal.
-  const selectedAgentIdRef = useRef<string | null>(null);
+  // ==========================================
+  // SOCKET INTEGRATION
+  // ==========================================
+
+  const selectedAgentIdRef = useRef<string | null>(
+    null
+  );
 
   useEffect(() => {
-    selectedAgentIdRef.current = selectedAgent?.id ?? null;
+    selectedAgentIdRef.current =
+      selectedAgent?.id ?? null;
   }, [selectedAgent]);
 
   useEffect(() => {
@@ -63,14 +116,13 @@ export default function AgentCreditView() {
     const handleCreditReleased = async (
       payload: AgentCreditReleasedSocketPayload
     ) => {
-      // Refresh the credit table.
       await queryClient.invalidateQueries({
         queryKey: ["agent-credits"],
       });
 
-      // Only close the modal when the released
-      // agent matches the currently selected agent.
-      if (selectedAgentIdRef.current === payload.agentId) {
+      if (
+        selectedAgentIdRef.current === payload.agentId
+      ) {
         selectedAgentIdRef.current = null;
 
         setSelectedAgent(null);
@@ -79,9 +131,11 @@ export default function AgentCreditView() {
           "Credit Released Successfully",
           `${payload.releasedCredit.toLocaleString(
             "en-PH"
-          )} credits released for ${payload.agentName}. Remaining balance: ${payload.remainingCredit.toLocaleString(
-            "en-PH"
-          )}.`
+          )} credits released for ${
+            payload.agentName
+          }. Remaining balance: ${
+            payload.remainingCredit.toLocaleString("en-PH")
+          }.`
         );
       }
     };
@@ -109,6 +163,28 @@ export default function AgentCreditView() {
     };
   }, [queryClient]);
 
+  // ==========================================
+  // DATE RANGE HANDLERS
+  // ==========================================
+
+  const handleDateRangeChange = (range: {
+    startDate: string;
+    endDate: string;
+  }) => {
+    setStartDate(range.startDate || "");
+    setEndDate(range.endDate || "");
+
+    setPage(1);
+    setSelectedAgent(null);
+  };
+
+  const clearDateRange = () => {
+    setStartDate("");
+    setEndDate("");
+
+    setPage(1);
+    setSelectedAgent(null);
+  };
 
   // ==========================================
   // SEARCH FILTER
@@ -141,7 +217,6 @@ export default function AgentCreditView() {
     Math.ceil(filteredAgents.length / PAGE_SIZE)
   );
 
-  // Ensure the displayed page remains valid
   const currentPage = Math.min(
     Math.max(page, 1),
     totalPages
@@ -233,13 +308,135 @@ export default function AgentCreditView() {
         className="
           w-full
           min-w-0
-          overflow-hidden
+          overflow-visible
           rounded-xl
           border
           border-neutralMed
           bg-white
         "
       >
+        {/* ==================================
+            DATE RANGE FILTER
+        ================================== */}
+
+        <div
+          className="
+            relative
+            z-20
+            flex
+            flex-col
+            gap-custom-16
+            rounded-t-xl
+            border-b
+            border-neutralMed
+            px-custom-24
+            py-custom-16
+          "
+        >
+          <div className="flex items-center gap-3">
+            <div
+              className="
+                flex
+                h-10
+                w-10
+                shrink-0
+                items-center
+                justify-center
+                rounded-lg
+                bg-neutralLight
+              "
+            >
+              <CalendarDays
+                className="h-5 w-5 text-mainPrimary"
+              />
+            </div>
+
+            <div>
+              <h3 className="text-sm font-semibold text-mainPrimary">
+                Commission Date Range
+              </h3>
+
+              <p className="mt-1 text-xs text-neutralPrimary">
+                Select a period to retrieve unpaid
+                downline commissions.
+              </p>
+            </div>
+          </div>
+
+          {/* ==================================
+              DATE RANGE PICKER
+          ================================== */}
+
+          <div
+            className="
+              flex
+              flex-col
+              gap-4
+              sm:flex-row
+              sm:items-end
+              
+            "
+          >
+            <div
+              className="
+                flex
+                w-full
+                min-w-0
+                flex-col
+                gap-2
+                sm:max-w-md
+              "
+            >
+
+              <DateRangePicker
+                value={dateRangeValue}
+                onChange={handleDateRangeChange}
+                placeholder="Select commission period"
+              />
+            </div>
+
+            {/* CLEAR DATES */}
+
+            <button
+              type="button"
+              onClick={clearDateRange}
+              disabled={!startDate && !endDate}
+              className="
+                inline-flex
+                shrink-0
+                cursor-pointer
+                items-center
+                justify-center
+                gap-2
+                rounded-lg
+                border
+                border-neutralMed
+                px-4
+                text-sm
+                text-neutralPrimary
+                transition
+                hover:bg-neutralLight
+                disabled:cursor-not-allowed
+                disabled:opacity-50
+              "
+            >
+              <X className="h-4 w-4" />
+
+              Clear Dates
+            </button>
+          </div>
+
+          {/* INVALID DATE RANGE */}
+
+          {startDate &&
+            endDate &&
+            !isValidDateRange && (
+              <p className="text-xs font-medium text-negative">
+                End date must not be before start date.
+              </p>
+            )}
+        </div>
+
         {/* ==================================
             SEARCH HEADER
         ================================== */}
@@ -276,8 +473,8 @@ export default function AgentCreditView() {
             <input
               type="text"
               value={search}
-              onChange={(e) =>
-                handleSearch(e.target.value)
+              onChange={(event) =>
+                handleSearch(event.target.value)
               }
               placeholder="Search agent name, code, or status..."
               aria-label="Search agents"
@@ -298,8 +495,6 @@ export default function AgentCreditView() {
                 focus:border-mainPrimary
               "
             />
-
-            {/* CLEAR SEARCH */}
 
             {search.length > 0 && (
               <button
@@ -324,13 +519,7 @@ export default function AgentCreditView() {
 
           {/* RESULT COUNT */}
 
-          <div
-            className="
-              text-sm
-              text-neutralPrimary
-              sm:text-right
-            "
-          >
+          <div className="text-sm text-neutralPrimary sm:text-right">
             <span className="font-semibold text-mainPrimary">
               {filteredAgents.length}
             </span>{" "}
@@ -355,7 +544,7 @@ export default function AgentCreditView() {
                 </th>
 
                 <th className="px-custom-24 py-custom-16">
-                  Credit Score
+                  Releasable Credit
                 </th>
 
                 <th className="px-custom-24 py-custom-16">
@@ -365,17 +554,25 @@ export default function AgentCreditView() {
             </thead>
 
             <tbody>
-              {/* LOADING */}
+              {!isValidDateRange ? (
+                /* NO DATE RANGE */
 
-              {isLoading ? (
                 <tr>
                   <td
                     colSpan={4}
-                    className="
-                      py-10
-                      text-center
-                      text-neutralPrimary
-                    "
+                    className="py-10 text-center text-neutralPrimary"
+                  >
+                    Select a valid date range to view
+                    unpaid commissions.
+                  </td>
+                </tr>
+              ) : isLoading ? (
+                /* LOADING */
+
+                <tr>
+                  <td
+                    colSpan={4}
+                    className="py-10 text-center text-neutralPrimary"
                   >
                     Loading agents...
                   </td>
@@ -386,11 +583,7 @@ export default function AgentCreditView() {
                 <tr>
                   <td
                     colSpan={4}
-                    className="
-                      py-10
-                      text-center
-                      text-negative
-                    "
+                    className="py-10 text-center text-negative"
                   >
                     Unable to load agent credits.
                   </td>
@@ -401,15 +594,11 @@ export default function AgentCreditView() {
                 <tr>
                   <td
                     colSpan={4}
-                    className="
-                      py-10
-                      text-center
-                      text-neutralPrimary
-                    "
+                    className="py-10 text-center text-neutralPrimary"
                   >
                     {searchKeyword
                       ? `No agents found matching "${search}".`
-                      : "No agents with credit scores found."}
+                      : "No unpaid downline commissions found within the selected date range."}
                   </td>
                 </tr>
               ) : (
@@ -429,21 +618,11 @@ export default function AgentCreditView() {
 
                     <td className="px-custom-24 py-custom-16">
                       <div className="flex flex-col gap-1">
-                        <span
-                          className="
-                            font-semibold
-                            text-mainPrimary
-                          "
-                        >
+                        <span className="font-semibold text-mainPrimary">
                           {agent.fullName}
                         </span>
 
-                        <span
-                          className="
-                            text-xs
-                            text-neutralPrimary
-                          "
-                        >
+                        <span className="text-xs text-neutralPrimary">
                           {agent.agentCode}
                         </span>
                       </div>
@@ -471,30 +650,52 @@ export default function AgentCreditView() {
                       </span>
                     </td>
 
-                    {/* CREDIT SCORE */}
+                    {/* RELEASABLE CREDIT */}
 
                     <td className="px-custom-24 py-custom-16">
-                      <span
-                        className="
-                          font-semibold
-                          text-mainPrimary
-                        "
-                      >
-                        {agent.creditScore}
-                      </span>
+                      <div className="flex flex-col gap-1">
+                        <span className="font-semibold text-mainPrimary">
+                          {agent.releasableCredit.toLocaleString(
+                            "en-PH"
+                          )}
+                        </span>
+
+                        <span className="text-xs text-neutralPrimary">
+                          {agent.transactionCount}{" "}
+                          transaction(s)
+                        </span>
+                      </div>
                     </td>
 
                     {/* ACTION */}
 
                     <td className="px-custom-24 py-custom-16">
-                    <button
-                      type="button"
-                      disabled={agent.creditScore <= 0}
-                      onClick={() => setSelectedAgent(agent)}
-                      className="cursor-pointer rounded-lg bg-mainPrimary px-custom-16 py-custom-8 text-xs font-semibold text-white transition hover:bg-lightPrimary disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Release
-                    </button>
+                      <button
+                        type="button"
+                        disabled={
+                          agent.releasableCredit <= 0 ||
+                          isFetching
+                        }
+                        onClick={() =>
+                          setSelectedAgent(agent)
+                        }
+                        className="
+                          cursor-pointer
+                          rounded-lg
+                          bg-mainPrimary
+                          px-custom-16
+                          py-custom-8
+                          text-xs
+                          font-semibold
+                          text-white
+                          transition
+                          hover:bg-lightPrimary
+                          disabled:cursor-not-allowed
+                          disabled:opacity-50
+                        "
+                      >
+                        Release
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -507,7 +708,8 @@ export default function AgentCreditView() {
             PAGINATION
         ================================== */}
 
-        {!isLoading &&
+        {isValidDateRange &&
+          !isLoading &&
           !isError &&
           filteredAgents.length > 0 && (
             <div
@@ -516,6 +718,7 @@ export default function AgentCreditView() {
                 flex-col
                 justify-between
                 gap-custom-16
+                rounded-b-xl
                 border-t
                 border-neutralMed
                 bg-white
@@ -541,13 +744,8 @@ export default function AgentCreditView() {
 
               {/* PAGINATION BUTTONS */}
 
-              <div
-                className="
-                  flex
-                  items-center
-                  gap-3
-                "
-              >
+              <div className="flex items-center gap-3">
+
                 {/* PREVIOUS */}
 
                 <button
@@ -635,10 +833,15 @@ export default function AgentCreditView() {
           RELEASE MODAL
       ====================================== */}
 
-      <ReleaseCreditModal
-        agent={selectedAgent}
-        onClose={() => setSelectedAgent(null)}
-      />
+      {selectedAgent && (
+        <ReleaseCreditModal
+          key={`${selectedAgent.id}-${startDate}-${endDate}`}
+          agent={selectedAgent}
+          startDate={startDate}
+          endDate={endDate}
+          onClose={() => setSelectedAgent(null)}
+        />
+      )}
     </div>
   );
 }

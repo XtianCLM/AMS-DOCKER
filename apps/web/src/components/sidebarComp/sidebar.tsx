@@ -438,8 +438,8 @@ export default function Sidebar({
           <ChevronRight className="w-custom-24 h-custom-24" />
         )}
       </button>
-
-      <div className="flex flex-col gap-y-custom-16 items-center justify-between border-b border-neutralPrimary pb-3.5 mb-6">
+        {hasPermission("AGENT_VIEW") && (
+            <div className="flex flex-col gap-y-custom-16 items-center justify-between border-b border-neutralPrimary pb-3.5 mb-6">
 
         {/* Hidden DBF input */}
         <input
@@ -562,6 +562,11 @@ export default function Sidebar({
          
         </button> */}
       </div>
+
+
+
+        )}
+    
 
       <div
         ref={scrollRef}

@@ -16,6 +16,7 @@ import { useEffect } from "react";
 import EditAgentModal from "../../components/EditAgentModal";
 import { getAssetUrl } from "@/lib/getAssetUrl";
 import Image from "next/image";
+import { AgentDirectCommissionsTable } from "../../components/AgentDirectCommissionsTable";
 
 
 type TABKEY =
@@ -1466,6 +1467,7 @@ export default function AgentDetailsPage() {
           )}
 
 
+          <AgentDirectCommissionsTable agentId={agent.id} />
         </div>
 
          )}

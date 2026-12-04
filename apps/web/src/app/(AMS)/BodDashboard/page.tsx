@@ -1516,7 +1516,88 @@ export default function BodDashboard() {
 
       </section>
 
-      <AgentManagement
+
+
+      {/* ========================================= */}
+      {/* AGENT DISTRIBUTION */}
+      {/* ========================================= */}
+
+      {dashboard && (
+        <section
+          className="
+            mt-custom-32
+            grid
+            grid-cols-1
+            gap-custom-24
+
+            xl:grid-cols-2
+          "
+        >
+          <AgentStatusChart
+            data={
+              dashboard
+                .agentStatusDistribution
+            }
+          />
+
+          <AgentLevelChart
+            data={
+              dashboard
+                .agentLevelDistribution
+            }
+          />
+
+        </section>
+    
+        
+      )}
+            
+      <div className="
+        mt-custom-32
+        flex flex-col
+        gap-y-custom-32
+        ">
+        <CommissionPayoutsTrend
+          data={commissionPayoutData ?? []}
+          isLoading={isCommissionPayoutLoading}
+        />
+
+        <LoanDisbursementCommissionChart
+          data={loanCommissionData ?? []}
+          isLoading={isLoanCommissionLoading}
+        />
+      </div>
+
+
+      
+      {/* ========================================= */}
+      {/* TOP PERFORMING AGENTS */}
+      {/* ========================================= */}
+
+      {dashboard && (
+
+        <div
+          className="
+            mt-custom-32
+          "
+        >
+
+          <TopPerformingAgents
+            agents={
+              dashboard
+                .topPerformingAgents
+            }
+
+            periodLabel={
+              performancePeriodLabel
+            }
+          />
+
+        </div>
+
+      )}
+
+          <AgentManagement
         key={`${filters.period}-${filters.company ?? "ALL"}-${filters.branch ?? "ALL"}`}
         period={filters.period}
         company={filters.company}
@@ -1694,84 +1775,6 @@ export default function BodDashboard() {
           )}
       </div>  
 
-      {/* ========================================= */}
-      {/* TOP PERFORMING AGENTS */}
-      {/* ========================================= */}
-
-      {dashboard && (
-
-        <div
-          className="
-            mt-custom-32
-          "
-        >
-
-          <TopPerformingAgents
-            agents={
-              dashboard
-                .topPerformingAgents
-            }
-
-            periodLabel={
-              performancePeriodLabel
-            }
-          />
-
-        </div>
-
-      )}
-
-      {/* ========================================= */}
-      {/* AGENT DISTRIBUTION */}
-      {/* ========================================= */}
-
-      {dashboard && (
-        <section
-          className="
-            mt-custom-32
-            grid
-            grid-cols-1
-            gap-custom-24
-
-            xl:grid-cols-2
-          "
-        >
-          <AgentStatusChart
-            data={
-              dashboard
-                .agentStatusDistribution
-            }
-          />
-
-          <AgentLevelChart
-            data={
-              dashboard
-                .agentLevelDistribution
-            }
-          />
-
-        </section>
-    
-        
-      )}
-            
-      <div className="
-        mt-custom-32
-        flex flex-col
-        gap-y-custom-32
-        ">
-        <CommissionPayoutsTrend
-          data={commissionPayoutData ?? []}
-          isLoading={isCommissionPayoutLoading}
-        />
-
-        <LoanDisbursementCommissionChart
-          data={loanCommissionData ?? []}
-          isLoading={isLoanCommissionLoading}
-        />
-      </div>
-
-    
 
     </div>
   );

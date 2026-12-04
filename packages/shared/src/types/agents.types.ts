@@ -526,6 +526,7 @@ export interface DirectCommissionParams {
     installmentAmount:number;
     term:number;
     piraRate:number;
+    additionalAmount?: number;
 }
 
 
@@ -866,4 +867,54 @@ export interface CreatePromotionRecommendationResponse {
   remarks?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+
+export interface GetAgentDirectCommissionsParams {
+  agentId: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface AgentDirectCommission {
+  id: string;
+
+  // Client information
+  clientId: string;
+  clientName: string;
+  loanAmount: number | null;
+  term: number;
+  clientStatus: string;
+  clientDate: string | null;
+
+  // Commission scan information
+  saleReference: string | null;
+  scannedAt: string;
+
+  // Commission transaction information
+  saleAmount: number;
+  commissionAmount: number;
+  percentage: number | null;
+  remarks: string | null;
+  createdAt: string;
+}
+
+export interface GetAgentDirectCommissionsResponse {
+  success: boolean;
+  message: string;
+
+  data: AgentDirectCommission[];
+
+  summary: {
+    totalTransactions: number;
+    totalSaleAmount: number;
+    totalCommissionAmount: number;
+  };
+
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }

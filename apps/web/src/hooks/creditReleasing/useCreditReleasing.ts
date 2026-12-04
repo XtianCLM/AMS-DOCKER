@@ -9,10 +9,11 @@ import {
   createCreditReleaseTokenService,
   getAgentCredits,
   getCreditReleaseTokenService,
+  getReleasedCreditLedgerService,
   getReleasedCreditsService,
   uploadCreditReleaseReceiptService,
 } from "@/services/creditReleasing/creditReleasing.service";
-import { ReleasedCreditFilters } from "@repo/shared";
+import { GetAgentsWithCreditParams, ReleasedCreditFilters } from "@repo/shared";
 
 export const creditReleasingKeys = {
   all: ["agent-credits"] as const,
@@ -20,14 +21,31 @@ export const creditReleasingKeys = {
 };
 
 // GET AGENTS WITH CREDIT
-export function useAgentCredits() {
+export function useAgentCredits({
+  startDate,
+  endDate,
+}: GetAgentsWithCreditParams) {
   return useQuery({
-    queryKey: creditReleasingKeys.list(),
-    queryFn: getAgentCredits,
+    queryKey: [
+      ...creditReleasingKeys.list(),
+      startDate,
+      endDate,
+    ],
+
+    queryFn: () =>
+      getAgentCredits({
+        startDate,
+        endDate,
+      }),
+
+    enabled:
+      Boolean(startDate) &&
+      Boolean(endDate) &&
+      startDate <= endDate,
+
     staleTime: 30 * 1000,
   });
 }
-
 // UPLOAD CREDIT RELEASE RECEIPT
 export function useCreateCreditReleaseToken() {
   return useMutation({
@@ -75,5 +93,23 @@ export function useReleasedCredits(
       getReleasedCreditsService(filters),
 
     placeholderData: keepPreviousData,
+  });
+}
+
+export function useReleasedCreditLedger(
+  releaseId: string
+) {
+  return useQuery({
+    queryKey: [
+      "released-credit-ledger",
+      releaseId,
+    ],
+
+    queryFn: () =>
+      getReleasedCreditLedgerService(releaseId),
+
+    enabled: Boolean(releaseId),
+
+    staleTime: 60 * 1000,
   });
 }

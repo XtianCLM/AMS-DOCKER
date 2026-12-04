@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authenticateToken } from "../auth/auth.middleware";
-import { searchAgentsController, getMasterlistController, searchBranchController,searchAgentsReactivateController, registerAgentController,getAllPendingAgentController, updateAgentRegistrationController, getAgentDetailsController, getAgentTransactionsController, checkUniqueInfoController,getAgentTransactionsHistController, readAllNotifController, droppedOrSuspendedAgentController, updateAgentAccountController, getRemainingSalesController, updateAdminAccountController, getAgentEditDetailsController, updateAgentDetailsController, getAgentPromotionRecommendationsController, updateRecomPromController, rejectRecomPromController, getAgentMonthlyTransactionCountsController, createPromotionRecommendationController} from "./agents.controller";
+import { searchAgentsController, getMasterlistController, searchBranchController,searchAgentsReactivateController, registerAgentController,getAllPendingAgentController, updateAgentRegistrationController, getAgentDetailsController, getAgentTransactionsController, checkUniqueInfoController,getAgentTransactionsHistController, readAllNotifController, droppedOrSuspendedAgentController, updateAgentAccountController, getRemainingSalesController, updateAdminAccountController, getAgentEditDetailsController, updateAgentDetailsController, getAgentPromotionRecommendationsController, updateRecomPromController, rejectRecomPromController, getAgentMonthlyTransactionCountsController, createPromotionRecommendationController, getAgentDirectCommissionsController} from "./agents.controller";
 import { uploadAgentProfile } from "../../middleware/uploadProfile.middleware";
 
 
@@ -26,11 +26,15 @@ router.get(
   getAgentMonthlyTransactionCountsController
 );
 
-
+router.get(
+  "/details/:agentId/direct-commissions",
+  authenticateToken,
+  getAgentDirectCommissionsController
+);
 
 router.post(
   "/registerAgent",
-
+  authenticateToken,
   uploadAgentProfile.fields([
     {
       name: "profilePhoto",
@@ -54,7 +58,7 @@ router.post(
 );
 
 
-router.patch("/updateRegistration", updateAgentRegistrationController);
+router.patch("/updateRegistration",authenticateToken, updateAgentRegistrationController);
 router.patch("/droppedorSuspendedAgent", droppedOrSuspendedAgentController);
 router.patch("/read-all/:agentId", readAllNotifController);
 

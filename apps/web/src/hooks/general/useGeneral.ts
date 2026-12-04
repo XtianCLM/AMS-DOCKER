@@ -19,7 +19,10 @@ import {
   UpdateOverrideRules,
   getCompaniesService,
   createCompanyService,
-  updateCompanyService
+  updateCompanyService,
+  updateCommissionTermRule,
+  createCommissionTermRule,
+  deleteCommissionTermRule
 } from "../../services/general/general.service";
 import { CommissionSettingsResponse, EligibleAgentOption, GetBranchParams, GetCompanyParams, GetUsersParams, OverrideRulePayload } from "@repo/shared";
 
@@ -38,6 +41,95 @@ export const useCommissionSettings =
         getCommissionSettings,
     });
 };
+
+
+export const useUpdateCommissionTermRule =
+  () => {
+    const queryClient =
+      useQueryClient();
+
+    return useMutation({
+      mutationFn:
+        updateCommissionTermRule,
+
+      onSuccess: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: [
+              "commission-settings",
+            ],
+          }),
+
+          queryClient.invalidateQueries({
+            queryKey: [
+              "scanned-agent",
+            ],
+          }),
+        ]);
+      },
+    });
+  };
+
+
+
+export const useCreateCommissionTermRule =
+  () => {
+    const queryClient =
+      useQueryClient();
+
+    return useMutation({
+      mutationFn:
+        createCommissionTermRule,
+
+      onSuccess: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: [
+              "commission-settings",
+            ],
+          }),
+
+          queryClient.invalidateQueries({
+            queryKey: [
+              "scanned-agent",
+            ],
+          }),
+        ]);
+      },
+    });
+  };
+
+
+// ==========================================
+// DELETE COMMISSION TERM RULE
+// ==========================================
+
+export const useDeleteCommissionTermRule =
+  () => {
+    const queryClient =
+      useQueryClient();
+
+    return useMutation({
+      mutationFn:
+        deleteCommissionTermRule,
+
+      onSuccess: async () => {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: [
+              "commission-settings",
+            ],
+          }),
+
+          queryClient.invalidateQueries({
+            queryKey: [
+              "scanned-agent",
+            ],
+          }),
+        ]);
+      },
+    });
+  };
 
 export const useMasterlistUsers = (
   params: GetUsersParams

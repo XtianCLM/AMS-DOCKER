@@ -6,6 +6,7 @@ import {
   createPromotionRecommendation,
   DroppedorSuspendedAgentStatusService,
   getAgentDetailsService,
+  getAgentDirectCommissionsService,
   getAgentEditDetails,
   getAgentMonthlyTransactions,
   getAgentPromotionRecommendations,
@@ -30,12 +31,12 @@ import {
   AgentPromotionRecommendationParams,
   CheckUniqueInfoParams,
   GetAgentDetailsParams,
+  GetAgentDirectCommissionsParams,
   GetMasterlistParams,
   GetPendingAgentParams,
   GetRemainingSalesParams,
   GetTransactionParams,
   PromotionPayload,
-  RegisterAgentSchema,
   SearchAgentsParams,
   SearchBranchParams,
   TransactionHistParams,
@@ -625,3 +626,23 @@ export const useCreatePromotionRecommendation =
       },
     });
   };
+
+export const useAgentDirectCommissions = (
+  params: GetAgentDirectCommissionsParams
+) => {
+  return useQuery({
+    queryKey: [
+      "agent-direct-commissions",
+      params.agentId,
+      params.page ?? 1,
+      params.limit ?? 10,
+    ],
+
+    queryFn: () =>
+      getAgentDirectCommissionsService(params),
+
+    enabled: Boolean(params.agentId),
+
+    staleTime: 30_000,
+  });
+};

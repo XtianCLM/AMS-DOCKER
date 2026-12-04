@@ -8,6 +8,7 @@ import {
   OverrideCommissionRule,
 } from "@repo/shared";
 import axios from "axios";
+import { Plus } from "lucide-react";
 
 import {
   FormEvent,
@@ -280,19 +281,26 @@ export default function OverrideRules({
           type="button"
           onClick={handleAdd}
           className="
-            rounded-lg
-            bg-positive
-            px-custom-16
-            py-custom-8
-            text-white
-            cursor-pointer
-            transition
-            duration-150
-            ease-in-out
-            hover:scale-105
-          "
-        >
-          Add Rule
+              inline-flex
+              items-center
+              justify-center
+              gap-2
+              rounded-lg
+              bg-positive
+              px-custom-16
+              py-custom-8
+              text-white
+              cursor-pointer
+              duration-150
+              ease-in-out
+              hover:scale-105
+              disabled:cursor-not-allowed
+              disabled:opacity-50
+            "
+          >
+            <Plus size={16} />
+
+            Add Rule
         </button>
       </div>
 

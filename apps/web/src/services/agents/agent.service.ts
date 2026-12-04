@@ -11,6 +11,8 @@ import {
   CreatePromotionRecommendationResponse,
   GetAgentDetailsParams,
   GetAgentDetailsResponse,
+  GetAgentDirectCommissionsParams,
+  GetAgentDirectCommissionsResponse,
   GetMasterlistParams,
   GetMasterlistResponse,
   GetPendingAgentParams,
@@ -22,10 +24,7 @@ import {
   GetTransactionResponse,
   PromotionApprovalResponse,
   PromotionPayload,
-  RegisterAgentSchema,
   RejectPromotionParams,
-  ScannedAgentParams,
-  ScannedAgentResponse,
   SearchAgentsParams,
   SearchAgentsResponse,
   SearchBranchParams,
@@ -430,3 +429,23 @@ export const createPromotionRecommendation =
 
     return response.data.data;
   };
+
+
+export const getAgentDirectCommissionsService = async (
+  params: GetAgentDirectCommissionsParams
+): Promise<GetAgentDirectCommissionsResponse> => {
+  const response =
+    await api.get<GetAgentDirectCommissionsResponse>(
+      `/agents/details/${encodeURIComponent(
+        params.agentId
+      )}/direct-commissions`,
+      {
+        params: {
+          page: params.page ?? 1,
+          limit: params.limit ?? 10,
+        },
+      }
+    );
+
+  return response.data;
+};

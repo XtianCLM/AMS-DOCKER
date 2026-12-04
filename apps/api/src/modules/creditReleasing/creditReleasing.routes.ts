@@ -7,6 +7,7 @@ import {
   getCreditReleaseTokenController,
   uploadCreditReleaseReceiptController,
   getReleasedCreditsController,
+  getReleasedCreditLedgerController,
 } from "./creditReleasing.controller";
 
 import { authenticateToken } from "../auth/auth.middleware";
@@ -22,6 +23,12 @@ router.get(
   "/credit-releasing",
   authenticateToken,
   getAgentsWithCreditController
+);
+
+router.get(
+  "/agent-credit-releases/:releaseId/ledger",
+  authenticateToken,
+  getReleasedCreditLedgerController
 );
 
 // ADMIN CREATES QR TOKEN

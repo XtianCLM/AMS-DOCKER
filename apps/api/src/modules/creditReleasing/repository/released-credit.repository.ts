@@ -93,3 +93,48 @@ export async function getReleasedCreditsRepo(
         .releasedCredit ?? 0,
   };
 }
+
+
+export async function getReleasedCreditLedgerRepo(
+  releaseId: string
+) {
+  return prisma.agentCreditRelease.findUnique({
+    where: {
+      id: releaseId,
+    },
+
+    select: {
+      id: true,
+      agentId: true,
+      agentName: true,
+      releasedCredit: true,
+      startDate: true,
+      endDate: true,
+      createdAt: true,
+
+      commissionTransactions: {
+        orderBy: {
+          createdAt: "asc",
+        },
+
+        select: {
+          id: true,
+          commissionType: true,
+          saleAmount: true,
+          commissionAmount: true,
+          paymentStatus: true,
+          paidAt: true,
+          createdAt: true,
+
+          sourceAgent: {
+            select: {
+              id: true,
+              agentCode: true,
+              fullName: true,
+            },
+          },
+        },
+      },
+    },
+  });
+}

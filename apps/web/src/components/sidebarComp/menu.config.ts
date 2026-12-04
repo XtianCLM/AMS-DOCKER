@@ -9,6 +9,7 @@ import {
   CreditCard,
   TrendingUp,
   LayoutDashboard,
+  Trophy,
 } from "lucide-react";
 
 import { MenuSection } from "@repo/shared";
@@ -18,16 +19,22 @@ export const MENU_SECTIONS: MenuSection[] = [
     title: "General",
     items: [
       {
-        label: "BOD Dashboard",
+        label: "Dashboard",
         path: "/BodDashboard",
         icon: LayoutDashboard,
-        permission: "REPORT_VIEW",
+        permission: "ADMIN_MANAGE",
+      },
+      {
+        label: "Leader Board",
+        path: "/LeaderBoard",
+        icon: Trophy,
+        permission: "ADMIN_MANAGE",
       },
       {
         label: "SSP Operations",
         path: "/",
         icon: Cog,
-        permission: "DASHBOARD_ACCESS",
+        permission: "AGENT_VIEW",
       },
       {
         label: "Agent Administration",
@@ -44,16 +51,16 @@ export const MENU_SECTIONS: MenuSection[] = [
             label: "Agent Registration",
             path: "/Registration",
             icon: FilePlus,
-            permission: "AGENT_CREATE",
+            permission: "AGENT_VIEW",
           },
         ],
       },
         
       {
-        label: "Reports & Analytics",
+        label: "Agents Reports",
         path: "/Reports",
         icon: BarChart3,
-        permission: "REPORT_VIEW",
+        permission: "ADMIN_MANAGE",
       },
     ],
   },
@@ -64,13 +71,13 @@ export const MENU_SECTIONS: MenuSection[] = [
         label: "Reactivation Request",
         path: "/Reactivation",
         icon: ClipboardCheck,
-        permission: "AGENT_VIEW",
+        permission: "REPORT_VIEW",
       },
       {
         label: "Agent Reassignment",
         path: "/Reassignment",
         icon: Repeat,
-        permission: "REASSIGNMENT_VIEW",
+        permission: "AGENT_VIEW",
       },
 
       {
@@ -88,7 +95,7 @@ export const MENU_SECTIONS: MenuSection[] = [
           label: "Agent Transaction",
           path: "/Transaction",
           icon: CreditCard,
-          permission: "TRANSACTION_VIEW",
+          permission: "AGENT_VIEW",
         },
         {
           label: "Credit Releasing",

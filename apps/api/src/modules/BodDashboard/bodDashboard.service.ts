@@ -836,255 +836,192 @@ export const getBodDashboardOverview =
 
 
     // =====================================================
-    // TOP PERFORMING AGENTS
+    // TOP PERFORMING AGENTS - BASED ON DIRECT SALES
     // =====================================================
 
-    const performanceScans =
-    await prisma.commissionScan.findMany({
-        where: {
-        ...scanLocationWhere,
+    // -----------------------------------------------------
+    // 1. Count direct client sales per agent
+    // -----------------------------------------------------
 
-        scannedAt: {
+    const performanceScans =
+      await prisma.commissionScan.groupBy({
+        by: ["claimedByAgentId"],
+
+        where: {
+          ...scanLocationWhere,
+
+          scannedAt: {
             gte: start,
             lte: end,
-        },
+          },
 
-        agent: {
+          agent: {
             is: {
-            ...agentLocationWhere,
+              ...agentLocationWhere,
 
-            deletedAt: null,
+              deletedAt: null,
             },
-        },
+          },
         },
 
-        select: {
-        claimedByAgentId: true,
+        _count: {
+          claimedByAgentId: true,
         },
-    });
-
+      });
 
     // -----------------------------------------------------
-    // Count loans per agent
+    // 2. Build direct sales count map
     // -----------------------------------------------------
 
-    const loanCountMap =
-    new Map<string, number>();
-
-    for (
-    const scan
-    of performanceScans
-    ) {
-
-    loanCountMap.set(
+    const loanCountMap = new Map<string, number>(
+      performanceScans.map((scan) => [
         scan.claimedByAgentId,
 
-        (
-        loanCountMap.get(
-            scan.claimedByAgentId
-        ) ?? 0
-        ) + 1
-    );
-    }
-
-
-    // -----------------------------------------------------
-    // Get candidate agent IDs
-    // -----------------------------------------------------
-
-    const candidateAgentIds =
-    Array.from(
-        loanCountMap.keys()
+        scan._count.claimedByAgentId,
+      ])
     );
 
-
     // -----------------------------------------------------
-    // Commission totals
-    // -----------------------------------------------------
-
-    const commissionRows =
-    candidateAgentIds.length > 0
-        ? await prisma
-            .commissionTransaction
-            .findMany({
-            where: {
-                receiverAgentId: {
-                in:
-                    candidateAgentIds,
-                },
-
-                createdAt: {
-                gte: start,
-                lte: end,
-                },
-
-                ...commissionLocationWhere,
-            },
-
-            select: {
-                receiverAgentId:
-                true,
-
-                commissionAmount:
-                true,
-            },
-            })
-        : [];
-
-
-    // -----------------------------------------------------
-    // Sum commissions per receiver
+    // 3. Get candidate agent IDs
     // -----------------------------------------------------
 
-    const commissionMap =
-    new Map<string, number>();
-
-    for (
-    const transaction
-    of commissionRows
-    ) {
-
-    commissionMap.set(
-        transaction.receiverAgentId,
-
-        (
-        commissionMap.get(
-            transaction.receiverAgentId
-        ) ?? 0
-        ) +
-        Number(
-            transaction
-            .commissionAmount
-        )
+    const candidateAgentIds = Array.from(
+      loanCountMap.keys()
     );
-    }
-
 
     // -----------------------------------------------------
-    // Load agent information
+    // 4. Retrieve agent information
     // -----------------------------------------------------
 
     const performanceAgents =
-    candidateAgentIds.length > 0
+      candidateAgentIds.length > 0
         ? await prisma.agent.findMany({
             where: {
-            id: {
-                in:
-                candidateAgentIds,
-            },
+              id: {
+                in: candidateAgentIds,
+              },
 
-            ...agentLocationWhere,
+              ...agentLocationWhere,
 
-            deletedAt:
-                null,
+              deletedAt: null,
             },
 
             select: {
-            id: true,
+              id: true,
 
-            agentCode:
-                true,
+              agentCode: true,
 
-            fullName:
-                true,
+              fullName: true,
 
-            level:
-                true,
+              level: true,
 
-            status:
-                true,
+              status: true,
 
-            consecutiveMonthsActive:
-                true,
+              consecutiveMonthsActive: true,
             },
-        })
+          })
         : [];
 
-
     // -----------------------------------------------------
-    // Build + rank result
+    // 5. Rank agents based exclusively on direct sales
     // -----------------------------------------------------
 
-    const topPerformingAgents =
-    performanceAgents
-        .map(
-        (
-            agent
-        ) => ({
-        rank: 0,
+    const rankedAgents = performanceAgents
+      .map((agent) => ({
+        agentId: agent.id,
 
-        agentId:
-          agent.id,
+        agentCode: agent.agentCode,
 
-        agentCode:
-          agent.agentCode,
+        agentName: agent.fullName,
 
-        agentName:
-          agent.fullName,
+        level: agent.level,
 
-        level:
-          agent.level,
-
-        status:
-          agent.status,
+        status: agent.status,
 
         loans:
-          loanCountMap.get(
-            agent.id
-          ) ?? 0,
-
-        totalCommission:
-          commissionMap.get(
-            agent.id
-          ) ?? 0,
+          loanCountMap.get(agent.id) ?? 0,
 
         streak:
-          agent
-            .consecutiveMonthsActive,
-      })
-    )
-    .sort(
-      (
-        first,
-        second
-      ) => {
+          agent.consecutiveMonthsActive,
+      }))
+      .sort((first, second) => {
+        // Primary: Highest direct sales count
 
-        // Primary:
-        // highest loan count
-
-        if (
-          second.loans !==
-          first.loans
-        ) {
-          return (
-            second.loans -
-            first.loans
-          );
+        if (second.loans !== first.loans) {
+          return second.loans - first.loans;
         }
 
-
-        // Secondary:
-        // highest commission
+        // Secondary: Alphabetical order
 
         return (
-          second.totalCommission -
-          first.totalCommission
+          first.agentName.localeCompare(
+            second.agentName
+          ) ||
+          first.agentId.localeCompare(
+            second.agentId
+          )
         );
-      }
-    )
-    .slice(
-      0,
-      10
-    )
-    .map(
-      (
-        agent,
-        index
-      ) => ({
+      })
+      .slice(0, 10);
+
+    // -----------------------------------------------------
+    // 6. Retrieve commission totals for display only
+    // -----------------------------------------------------
+
+    const rankedAgentIds = rankedAgents.map(
+      (agent) => agent.agentId
+    );
+
+    const commissionRows =
+      rankedAgentIds.length > 0
+        ? await prisma.commissionTransaction.groupBy({
+            by: ["receiverAgentId"],
+
+            where: {
+              receiverAgentId: {
+                in: rankedAgentIds,
+              },
+
+              createdAt: {
+                gte: start,
+                lte: end,
+              },
+
+              ...commissionLocationWhere,
+            },
+
+            _sum: {
+              commissionAmount: true,
+            },
+          })
+        : [];
+
+    // -----------------------------------------------------
+    // 7. Build commission amount map
+    // -----------------------------------------------------
+
+    const commissionMap = new Map<string, number>(
+      commissionRows.map((transaction) => [
+        transaction.receiverAgentId,
+
+        Number(
+          transaction._sum.commissionAmount ?? 0
+        ),
+      ])
+    );
+
+    // -----------------------------------------------------
+    // 8. Build final leaderboard response
+    // -----------------------------------------------------
+
+    const topPerformingAgents = rankedAgents.map(
+      (agent, index) => ({
         ...agent,
 
-        rank:
-          index + 1,
+        rank: index + 1,
+
+        totalCommission:
+          commissionMap.get(agent.agentId) ?? 0,
       })
     );
 

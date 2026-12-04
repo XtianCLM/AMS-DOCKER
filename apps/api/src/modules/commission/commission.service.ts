@@ -8,12 +8,206 @@ import { syncAgentCreditScore } from "../../services/creditLedger/creditLedger.s
 
 import { sendSmsToGateway } from "../../services/sms/sms.services";
 
+// export const scannedAgent = async (
+//   agentCode: string,
+//   clientId: string
+// ) => {
+
+
+
+//   const agent = await prisma.agent.findFirst({
+//     where: {
+//       agentCode,
+//     },
+
+//     include: {
+  
+//       parentAgent: {
+//         include: {
+//           parentAgent: true,
+//         },
+//       },
+//     },
+//   });
+
+//   if (!agent) {
+//     throw new Error(
+//       "Agent not found"
+//     );
+//   }
+
+
+//   const client =
+//     await prisma.dailyClientDetails.findUnique({
+//       where: {
+//         id: clientId,
+//       },
+//     });
+
+//   if (!client) {
+//     throw new Error(
+//       "Client not found"
+//     );
+//   }
+
+//   const commissionRule =
+//     await prisma.commissionRule.findFirst({
+//       where: {
+//         agentStatus:
+//           agent.status,
+//         isActive: true,
+//       },
+//     });
+
+//   if (!commissionRule) {
+//     throw new Error(
+//       "Commission rule not found"
+//     );
+//   }
+
+//   const commissionAmount =
+//     calculateDirectCommission({
+//       treshold: Number(
+//         commissionRule.sspAmount
+//       ),
+
+//       formulaType:
+//         commissionRule.formulaType,
+
+//       installmentAmount:
+//         Number(
+//           client.loanAmount
+//         ),
+
+//       term:
+//         client.term,
+
+//       piraRate:
+//         commissionRule.piraRate,
+//     });
+
+
+
+//   const uplines = getAgentUplines(agent);
+
+
+
+
+//   const overrideRules =
+//     await prisma.overrideCommissionRule.findMany({
+//       where: {
+//         sourceLevel:
+//           agent.level,
+
+//         isActive: true,
+//       },
+//     });
+
+
+
+//   const blockedStatuses = ["EXPIRED", "PROBATION"];
+
+//   const isBlockedStatus = (status: string) =>
+//     blockedStatuses.includes(status);
+
+//   const l2Upline = uplines.find(
+//     (u) => u.level === "L2"
+//   );
+
+//   const overrideCommissions = uplines.map((upline) => {
+//     const rule = overrideRules.find(
+//       (r) => r.receiverLevel === upline.level
+//     );
+
+//     let blocked = false;
+//     let reason: string | null = null;
+
+//     // L3 EXPIRED / PROBATION -> block L2 and L1
+//     if (
+//       agent.level === "L3" &&
+//       isBlockedStatus(agent.status)
+//     ) {
+//       blocked = true;
+//       reason = "Blocked because source L3 is expired or probation";
+//     }
+
+//     // L3 ACTIVE, but L2 EXPIRED / PROBATION -> block L2 and L1
+//     else if (
+//       agent.level === "L3" &&
+//       l2Upline &&
+//       isBlockedStatus(l2Upline.status) &&
+//       ["L2", "L1"].includes(upline.level)
+//     ) {
+//       blocked = true;
+//       reason = "Blocked because L2 is expired or probation";
+//     }
+
+//     // L2 makes sale and L2 is EXPIRED / PROBATION -> block L1
+//     else if (
+//       agent.level === "L2" &&
+//       isBlockedStatus(agent.status) &&
+//       upline.level === "L1"
+//     ) {
+//       blocked = true;
+//       reason = "Blocked because source L2 is expired or probation";
+//     }
+
+//     // L1 itself is EXPIRED / PROBATION -> L1 earns nothing
+//     else if (
+//       upline.level === "L1" &&
+//       isBlockedStatus(upline.status)
+//     ) {
+//       blocked = true;
+//       reason = "L1 is expired or probation";
+//     }
+
+//     return {
+//       agent: {
+//         id: upline.id,
+//         agentCode: upline.agentCode,
+//         fullName: upline.fullName,
+//         level: upline.level,
+//         status: upline.status,
+//         telephone: upline.telephone
+//       },
+
+//       amount: blocked
+//         ? 0
+//         : Number(rule?.amount ?? 0),
+
+//       blocked,
+
+//       reason,
+
+//       ruleId: rule?.id ?? null,
+//     };
+//   });
+
+//   return {
+//     agent,
+
+//     client,
+
+//     directCommission: {
+//       amount:
+//         commissionAmount,
+
+//       rule: commissionRule,
+//     },
+
+//     uplines,
+
+//     overrideCommissions,
+//   };
+// };
+
 export const scannedAgent = async (
   agentCode: string,
   clientId: string
 ) => {
-
-
+  // ==========================================
+  // 1. RETRIEVE AGENT
+  // ==========================================
 
   const agent = await prisma.agent.findFirst({
     where: {
@@ -21,7 +215,6 @@ export const scannedAgent = async (
     },
 
     include: {
-  
       parentAgent: {
         include: {
           parentAgent: true,
@@ -31,11 +224,12 @@ export const scannedAgent = async (
   });
 
   if (!agent) {
-    throw new Error(
-      "Agent not found"
-    );
+    throw new Error("Agent not found");
   }
 
+  // ==========================================
+  // 2. RETRIEVE CLIENT
+  // ==========================================
 
   const client =
     await prisma.dailyClientDetails.findUnique({
@@ -45,143 +239,299 @@ export const scannedAgent = async (
     });
 
   if (!client) {
-    throw new Error(
-      "Client not found"
-    );
+    throw new Error("Client not found");
   }
+
+  // ==========================================
+  // 3. RETRIEVE COMMISSION RULE
+  // ==========================================
 
   const commissionRule =
     await prisma.commissionRule.findFirst({
       where: {
-        agentStatus:
-          agent.status,
+        agentStatus: agent.status,
         isActive: true,
       },
     });
 
   if (!commissionRule) {
-    throw new Error(
-      "Commission rule not found"
+    throw new Error("Commission rule not found");
+  }
+
+  // ==========================================
+  // 4. DETERMINE COMMISSION TERM RULE
+  // ==========================================
+
+  let minimumCommission = Number(
+    commissionRule.sspAmount
+  );
+
+  let additionalCommission = 0;
+
+  let commissionTermRule = null;
+
+  /*
+   * FORMULA4:
+   * Minimum and additional commissions
+   * are based on the client's loan term.
+   *
+   * FORMULA2 and FORMULA3 retain their
+   * existing percentage-based calculation.
+   */
+
+  if (commissionRule.formulaType === "FORMULA4") {
+    const matchingTermRules =
+      await prisma.commissionTermRule.findMany({
+        where: {
+          commissionRuleId: commissionRule.id,
+
+          isActive: true,
+
+          minTerm: {
+            lte: client.term,
+          },
+
+          maxTerm: {
+            gte: client.term,
+          },
+        },
+
+        take: 2,
+      });
+
+    if (matchingTermRules.length === 0) {
+      throw new Error(
+        `Commission term rule not found for ${client.term} months`
+      );
+    }
+
+    if (matchingTermRules.length > 1) {
+      throw new Error(
+        `Overlapping commission rules found for ${client.term} months`
+      );
+    }
+
+    commissionTermRule = matchingTermRules[0]!;
+
+    minimumCommission = Number(
+      commissionTermRule.minimumAmount
+    );
+
+    additionalCommission = Number(
+      commissionTermRule.additionalAmount
     );
   }
 
+  // ==========================================
+  // 5. CALCULATE DIRECT COMMISSION
+  // ==========================================
+
   const commissionAmount =
     calculateDirectCommission({
-      treshold: Number(
-        commissionRule.sspAmount
-      ),
+      treshold: minimumCommission,
 
       formulaType:
         commissionRule.formulaType,
 
       installmentAmount:
-        Number(
-          client.loanAmount
-        ),
+        Number(client.loanAmount),
 
-      term:
-        client.term,
+      term: client.term,
 
       piraRate:
         commissionRule.piraRate,
+
+      additionalAmount:
+        additionalCommission,
     });
 
+  const baseCommission = Number(
+    (
+      commissionAmount -
+      additionalCommission
+    ).toFixed(2)
+  );
 
+  // ==========================================
+  // 6. RETRIEVE AGENT UPLINES
+  // ==========================================
 
   const uplines = getAgentUplines(agent);
 
-
-
+  // ==========================================
+  // 7. RETRIEVE OVERRIDE COMMISSION RULES
+  // ==========================================
 
   const overrideRules =
     await prisma.overrideCommissionRule.findMany({
       where: {
-        sourceLevel:
-          agent.level,
+        sourceLevel: agent.level,
 
         isActive: true,
       },
     });
 
+  // ==========================================
+  // 8. DEFINE OVERRIDE COMMISSION CONDITIONS
+  // ==========================================
 
-
-  const blockedStatuses = ["EXPIRED", "PROBATION"];
+  const blockedStatuses = [
+    "EXPIRED",
+    "PROBATION",
+  ];
 
   const isBlockedStatus = (status: string) =>
     blockedStatuses.includes(status);
 
+  /*
+   * NEW CONDITION:
+   *
+   * Upline commissions are only applicable
+   * when the client's loan term is
+   * 12 months or above.
+   */
+
+  const minimumOverrideTerm = 12;
+
+  const isEligibleOverrideTerm =
+    client.term >= minimumOverrideTerm;
+
   const l2Upline = uplines.find(
-    (u) => u.level === "L2"
+    (upline) => upline.level === "L2"
   );
 
-  const overrideCommissions = uplines.map((upline) => {
-    const rule = overrideRules.find(
-      (r) => r.receiverLevel === upline.level
-    );
+  // ==========================================
+  // 9. CALCULATE OVERRIDE COMMISSIONS
+  // ==========================================
 
-    let blocked = false;
-    let reason: string | null = null;
+  const overrideCommissions = uplines.map(
+    (upline) => {
+      const rule = overrideRules.find(
+        (r) => r.receiverLevel === upline.level
+      );
 
-    // L3 EXPIRED / PROBATION -> block L2 and L1
-    if (
-      agent.level === "L3" &&
-      isBlockedStatus(agent.status)
-    ) {
-      blocked = true;
-      reason = "Blocked because source L3 is expired or probation";
+      let blocked = false;
+
+      let reason: string | null = null;
+
+      /*
+       * CONDITION 1:
+       *
+       * Loan term is below 12 months.
+       *
+       * Block all upline commissions,
+       * regardless of agent or upline status.
+       */
+
+      if (!isEligibleOverrideTerm) {
+        blocked = true;
+
+        reason =
+          "Override commission requires a loan term of at least 12 months";
+      }
+
+      /*
+       * CONDITION 2:
+       *
+       * L3 EXPIRED / PROBATION.
+       * Block L2 and L1.
+       */
+
+      else if (
+        agent.level === "L3" &&
+        isBlockedStatus(agent.status)
+      ) {
+        blocked = true;
+
+        reason =
+          "Blocked because source L3 is expired or probation";
+      }
+
+      /*
+       * CONDITION 3:
+       *
+       * L3 ACTIVE, but L2 is EXPIRED / PROBATION.
+       * Block L2 and L1.
+       */
+
+      else if (
+        agent.level === "L3" &&
+        l2Upline &&
+        isBlockedStatus(l2Upline.status) &&
+        ["L2", "L1"].includes(upline.level)
+      ) {
+        blocked = true;
+
+        reason =
+          "Blocked because L2 is expired or probation";
+      }
+
+      /*
+       * CONDITION 4:
+       *
+       * L2 makes a sale but is EXPIRED / PROBATION.
+       * Block L1.
+       */
+
+      else if (
+        agent.level === "L2" &&
+        isBlockedStatus(agent.status) &&
+        upline.level === "L1"
+      ) {
+        blocked = true;
+
+        reason =
+          "Blocked because source L2 is expired or probation";
+      }
+
+      /*
+       * CONDITION 5:
+       *
+       * L1 is EXPIRED / PROBATION.
+       * L1 receives no override commission.
+       */
+
+      else if (
+        upline.level === "L1" &&
+        isBlockedStatus(upline.status)
+      ) {
+        blocked = true;
+
+        reason =
+          "L1 is expired or probation";
+      }
+
+      return {
+        agent: {
+          id: upline.id,
+
+          agentCode: upline.agentCode,
+
+          fullName: upline.fullName,
+
+          level: upline.level,
+
+          status: upline.status,
+
+          telephone: upline.telephone,
+        },
+
+        amount: blocked
+          ? 0
+          : Number(rule?.amount ?? 0),
+
+        blocked,
+
+        reason,
+
+        ruleId: rule?.id ?? null,
+      };
     }
+  );
 
-    // L3 ACTIVE, but L2 EXPIRED / PROBATION -> block L2 and L1
-    else if (
-      agent.level === "L3" &&
-      l2Upline &&
-      isBlockedStatus(l2Upline.status) &&
-      ["L2", "L1"].includes(upline.level)
-    ) {
-      blocked = true;
-      reason = "Blocked because L2 is expired or probation";
-    }
-
-    // L2 makes sale and L2 is EXPIRED / PROBATION -> block L1
-    else if (
-      agent.level === "L2" &&
-      isBlockedStatus(agent.status) &&
-      upline.level === "L1"
-    ) {
-      blocked = true;
-      reason = "Blocked because source L2 is expired or probation";
-    }
-
-    // L1 itself is EXPIRED / PROBATION -> L1 earns nothing
-    else if (
-      upline.level === "L1" &&
-      isBlockedStatus(upline.status)
-    ) {
-      blocked = true;
-      reason = "L1 is expired or probation";
-    }
-
-    return {
-      agent: {
-        id: upline.id,
-        agentCode: upline.agentCode,
-        fullName: upline.fullName,
-        level: upline.level,
-        status: upline.status,
-        telephone: upline.telephone
-      },
-
-      amount: blocked
-        ? 0
-        : Number(rule?.amount ?? 0),
-
-      blocked,
-
-      reason,
-
-      ruleId: rule?.id ?? null,
-    };
-  });
+  // ==========================================
+  // 10. RETURN RESULT
+  // ==========================================
 
   return {
     agent,
@@ -189,10 +539,17 @@ export const scannedAgent = async (
     client,
 
     directCommission: {
-      amount:
-        commissionAmount,
+      amount: commissionAmount,
+
+      baseCommission,
+
+      minimumCommission,
+
+      additionalCommission,
 
       rule: commissionRule,
+
+      termRule: commissionTermRule,
     },
 
     uplines,
@@ -200,8 +557,6 @@ export const scannedAgent = async (
     overrideCommissions,
   };
 };
-
-
 
 
 export const createCommissionScan =
@@ -792,8 +1147,8 @@ export const createCommissionScan =
 
             const message =
               formattedBalance !== null
-                ? `Hi ${notification.fullName}, you received an override commission of PHP ${formattedAmount} from your downline ${result.agentFullName}. Your updated credit balance is PHP ${formattedBalance}.`
-                : `Hi ${notification.fullName}, you received an override commission of PHP ${formattedAmount} from your downline ${result.agentFullName}.`;
+                ? `Override: PHP ${formattedAmount} from ${result.agentFullName}. Bal: PHP ${formattedBalance}.`
+                : `Override: PHP ${formattedAmount} from ${result.agentFullName}.`;
 
             return sendSmsToGateway(
               notification.telephone,

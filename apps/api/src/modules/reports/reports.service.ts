@@ -321,31 +321,49 @@ export const getTopEarningAgentsService = async ({
 }: ReportPaginationParams) => {
   const pagination = getPagination(page, limit);
 
-  const now = new Date();
+  const { startOfMonth, endOfMonth } =
+    getMonthRange(month);
 
-  const { startOfMonth, endOfMonth } = getMonthRange(month);
+  // =====================================================
+  // 1. GROUP DIRECT SALES BY AGENT
+  // =====================================================
 
   const groupedAgents =
-    await prisma.commissionTransaction.groupBy({
-      by: ["receiverAgentId"],
+    await prisma.commissionScan.groupBy({
+      by: ["claimedByAgentId"],
+
       where: {
-        createdAt: {
+        scannedAt: {
           gte: startOfMonth,
           lt: endOfMonth,
         },
-      },
-      _sum: {
-        commissionAmount: true,
-      },
-      _count: {
-        _all: true,
-      },
-      orderBy: {
-        _sum: {
-          commissionAmount: "desc",
+
+        agent: {
+          is: {
+            deletedAt: null,
+          },
         },
       },
+
+      _count: {
+        claimedByAgentId: true,
+      },
+
+      orderBy: [
+        {
+          _count: {
+            claimedByAgentId: "desc",
+          },
+        },
+        {
+          claimedByAgentId: "asc",
+        },
+      ],
     });
+
+  // =====================================================
+  // 2. PAGINATION
+  // =====================================================
 
   const total = groupedAgents.length;
 
@@ -355,42 +373,112 @@ export const getTopEarningAgentsService = async ({
   );
 
   const agentIds = paginatedAgents.map(
-    (item) => item.receiverAgentId
+    (item) => item.claimedByAgentId
   );
 
-  const agents = await prisma.agent.findMany({
-    where: {
-      id: {
-        in: agentIds,
-      },
-    },
-    select: {
-      id: true,
-      fullName: true,
-      agentCode: true,
-      level: true,
-    },
-  });
+  // =====================================================
+  // 3. RETRIEVE AGENT INFORMATION AND COMMISSION TOTALS
+  // =====================================================
+
+  const [agents, commissionRows] =
+    await Promise.all([
+      prisma.agent.findMany({
+        where: {
+          id: {
+            in: agentIds,
+          },
+        },
+
+        select: {
+          id: true,
+          fullName: true,
+          agentCode: true,
+          level: true,
+        },
+      }),
+
+      prisma.commissionTransaction.groupBy({
+        by: ["receiverAgentId"],
+
+        where: {
+          receiverAgentId: {
+            in: agentIds,
+          },
+
+          createdAt: {
+            gte: startOfMonth,
+            lt: endOfMonth,
+          },
+        },
+
+        _sum: {
+          commissionAmount: true,
+        },
+      }),
+    ]);
+
+  // =====================================================
+  // 4. BUILD AGENT LOOKUP MAP
+  // =====================================================
 
   const agentsById = Object.fromEntries(
-    agents.map((agent) => [agent.id, agent])
+    agents.map((agent) => [
+      agent.id,
+      agent,
+    ])
   );
 
-  const data = paginatedAgents.map((item) => ({
-    agent: agentsById[item.receiverAgentId] ?? null,
-    totalCommission: Number(
-      item._sum.commissionAmount ?? 0
-    ),
-    totalTransactions:
-          item._count._all,
-  }));
+  // =====================================================
+  // 5. BUILD COMMISSION LOOKUP MAP
+  // =====================================================
+
+  const commissionMap = new Map<string, number>(
+    commissionRows.map((item) => [
+      item.receiverAgentId,
+
+      Number(
+        item._sum.commissionAmount ?? 0
+      ),
+    ])
+  );
+
+  // =====================================================
+  // 6. BUILD LEADERBOARD RESPONSE
+  // =====================================================
+
+  const data = paginatedAgents.map(
+    (item, index) => ({
+      rank: pagination.skip + index + 1,
+
+      agent:
+        agentsById[item.claimedByAgentId] ?? null,
+
+      totalCommission:
+        commissionMap.get(
+          item.claimedByAgentId
+        ) ?? 0,
+
+      totalTransactions:
+        item._count.claimedByAgentId,
+    })
+  );
+
+  // =====================================================
+  // 7. RETURN PAGINATED RESPONSE
+  // =====================================================
 
   return {
     data,
+
     page: pagination.page,
+
     limit: pagination.limit,
+
     total,
-    totalPages: Math.ceil(total / pagination.limit),
+
+    totalPages: Math.ceil(
+      total / pagination.limit
+    ),
   };
 };
 
