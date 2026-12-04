@@ -49,7 +49,7 @@ const YEARS = Array.from(
 );
 
 const selectClassName = `
-  h-custom-32
+  h-custom-48
   w-full
   rounded-lg
   border border-slate-200
@@ -99,6 +99,7 @@ export default function LeaderboardFilters({
         bg-white
         p-custom-24
         shadow-sm
+        
       "
     >
       <div
