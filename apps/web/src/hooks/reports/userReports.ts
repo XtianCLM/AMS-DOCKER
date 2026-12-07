@@ -1,11 +1,12 @@
 import {
   getAgentCommissionDetails,
+  getAgentManagementService,
   getAgentsNearMaintenanceExpiry,
   getCommissionReport,
   getReportsAnalytics,
   getTopEarningAgents,
 } from "@/services/reports/reports.service";
-import { AgentCommissionReportParams, CommissionDetailType } from "@repo/shared";
+import { AgentCommissionReportParams, AgentManagementParams, CommissionDetailType } from "@repo/shared";
 import { useQuery } from "@tanstack/react-query";
 
 export const useReportsAnalytics = ({
@@ -156,3 +157,110 @@ export const useAgentCommissionDetails = ({
     staleTime: 60_000,
   });
 };
+
+
+export function useAgentManagement(
+  params: AgentManagementParams,
+
+  options?: {
+    enabled?: boolean;
+  }
+) {
+
+  const period =
+    params.period ?? "MONTHLY";
+
+  // ===============================================
+  // VALIDATE MONTH
+  // ===============================================
+
+  const isValidMonth =
+    params.month === undefined ||
+    (
+      Number.isInteger(params.month) &&
+      params.month >= 1 &&
+      params.month <= 12
+    );
+
+  // ===============================================
+  // VALIDATE YEAR
+  // ===============================================
+
+  const isValidYear =
+    params.year === undefined ||
+    (
+      Number.isInteger(params.year) &&
+      params.year >= 2000 &&
+      params.year <= 2100
+    );
+
+  // ===============================================
+  // EXISTING PERIOD VALIDATION
+  // ===============================================
+
+  const isValidPeriod =
+    period === "YEARLY"
+      ? Number.isInteger(params.year) &&
+        Number(params.year) >= 2000 &&
+        Number(params.year) <= 2100
+
+      : period === "CUSTOM"
+        ? Boolean(
+            params.startDate &&
+            params.endDate &&
+            params.startDate <= params.endDate
+          )
+
+        : true;
+
+  return useQuery({
+
+    queryKey: [
+      "bod-dashboard",
+      "agent-management",
+
+      params.page,
+
+      params.pageSize ?? 10,
+
+      period,
+
+      params.company ?? "ALL",
+
+      params.branch ?? "ALL",
+
+      params.level ?? "ALL",
+
+      params.status ?? "ALL",
+
+      // Monthly filter
+      params.month ?? null,
+
+      params.year ?? null,
+
+      period === "CUSTOM"
+        ? params.startDate
+        : null,
+
+      period === "CUSTOM"
+        ? params.endDate
+        : null,
+    ],
+
+    queryFn: () =>
+      getAgentManagementService(params),
+
+    enabled:
+      (options?.enabled ?? true) &&
+      isValidPeriod &&
+      isValidMonth &&
+      isValidYear,
+
+    placeholderData: (previousData) =>
+      previousData,
+
+    staleTime: 30 * 1000,
+
+    refetchOnWindowFocus: false,
+  });
+}

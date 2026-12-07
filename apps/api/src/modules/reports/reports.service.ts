@@ -1,7 +1,7 @@
-import { NearExpiryParams, ReportPaginationParams, AgentCommissionReportParams, CommissionPrintParams, PaginatedAgentCommissionReportResponse, CommissionDetailType, AgentCommissionDetailsResponse, PaginatedBranchCommissionReportResponse, AgentCommissionDetailsParams, AgentCommissionDetailsPrintParams } from "@repo/shared";
+import { NearExpiryParams, ReportPaginationParams, AgentCommissionReportParams, CommissionPrintParams, PaginatedAgentCommissionReportResponse, CommissionDetailType, AgentCommissionDetailsResponse, PaginatedBranchCommissionReportResponse, AgentCommissionDetailsParams, AgentCommissionDetailsPrintParams, AgentManagementResponse, AgentManagementParams } from "@repo/shared";
 import prisma from "../../lib/prisma";
-import { createDateRange, decimalToNumber } from "./report.helper";
-import { AgentLevel, CommissionType } from "../../../generated/prisma";
+import { createDateRange, decimalToNumber, getAgentManagementMonthlyRange } from "./report.helper";
+import { AgentLevel, CommissionType, Prisma } from "../../../generated/prisma";
 
 
 
@@ -1914,3 +1914,406 @@ export const getAgentCommissionDetailsPrintService =
       totalCommission,
     };
   };
+
+export const getAgentManagementService = async (
+  params: AgentManagementParams
+): Promise<AgentManagementResponse> => {
+
+  // =================================================
+  // MONTHLY DATE RANGE
+  // =================================================
+
+  const {
+    start,
+    endExclusive,
+  } = getAgentManagementMonthlyRange(
+    params.month,
+    params.year
+  );
+
+  const dateFilter = {
+    gte: start,
+    lt: endExclusive,
+  };
+
+  // =================================================
+  // PAGINATION
+  // =================================================
+
+  const page = Math.max(
+    params.page ?? 1,
+    1
+  );
+
+  const pageSize = Math.min(
+    Math.max(params.pageSize ?? 10, 1),
+    100
+  );
+
+  const skip = (page - 1) * pageSize;
+
+  // =================================================
+  // NORMALIZE BRANCH FILTER
+  // =================================================
+
+  const selectedBranch =
+    params.branch?.trim() || "ALL";
+
+  const hasBranchFilter =
+    selectedBranch !== "ALL";
+
+  // =================================================
+  // AGENT FILTER
+  // =================================================
+
+  const where: Prisma.AgentWhereInput = {
+    deletedAt: null,
+
+    createdAt: {
+      lt: endExclusive,
+    },
+  };
+
+  // =================================================
+  // LEVEL FILTER
+  // =================================================
+
+  if (
+    params.level &&
+    params.level !== "ALL"
+  ) {
+    where.level = params.level;
+  }
+
+  // =================================================
+  // STATUS FILTER
+  // =================================================
+
+  if (
+    params.status &&
+    params.status !== "ALL"
+  ) {
+    where.status = params.status;
+  }
+
+  // =================================================
+  // BRANCH FILTER
+  //
+  // Only retrieve agents assigned to the
+  // selected branch.
+  // =================================================
+
+  if (hasBranchFilter) {
+    where.branches = {
+      some: {
+        branchId: selectedBranch,
+
+        isActive: true,
+      },
+    };
+  }
+
+  // =================================================
+  // DEBUG BRANCH FILTER
+  // =================================================
+
+  console.log(
+    "[Agent Management] Selected branch:",
+    selectedBranch
+  );
+
+  console.log(
+    "[Agent Management] Agent filter:",
+    JSON.stringify(where, null, 2)
+  );
+
+  // =================================================
+  // MAIN QUERY
+  // =================================================
+
+  const [agents, total] = await Promise.all([
+
+    prisma.agent.findMany({
+      where,
+
+      skip,
+
+      take: pageSize,
+
+      orderBy: [
+        {
+          fullName: "asc",
+        },
+        {
+          id: "asc",
+        },
+      ],
+
+      select: {
+        id: true,
+
+        agentCode: true,
+
+        fullName: true,
+
+        level: true,
+
+        status: true,
+
+        parentAgent: {
+          select: {
+            id: true,
+
+            fullName: true,
+
+            agentCode: true,
+          },
+        },
+
+        // ===========================================
+        // AGENT BRANCH
+        // ===========================================
+
+        branches: {
+          where: hasBranchFilter
+            ? {
+                branchId: selectedBranch,
+                isActive: true,
+              }
+            : {
+                isActive: true,
+              },
+
+          orderBy: {
+            assignedAt: "desc",
+          },
+
+          take: 1,
+
+          select: {
+            branch: {
+              select: {
+                branchCode: true,
+
+                companyName: true,
+
+                location: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+
+    // ===============================================
+    // TOTAL MATCHING AGENTS
+    // ===============================================
+
+    prisma.agent.count({
+      where,
+    }),
+
+  ]);
+
+  console.log(
+    "[Agent Management] Total matching agents:",
+    total
+  );
+
+  // =================================================
+  // EMPTY RESPONSE
+  // =================================================
+
+  if (agents.length === 0) {
+    return {
+      data: [],
+
+      page,
+
+      pageSize,
+
+      total,
+
+      totalPages: Math.ceil(
+        total / pageSize
+      ),
+    };
+  }
+
+  const agentIds = agents.map(
+    (agent) => agent.id
+  );
+
+  // =================================================
+  // MONTHLY SALES AND COMMISSION
+  // =================================================
+
+  const [scans, commissions] = await Promise.all([
+
+    // ===============================================
+    // MONTHLY SALES
+    // ===============================================
+
+    prisma.commissionScan.findMany({
+      where: {
+        claimedByAgentId: {
+          in: agentIds,
+        },
+
+        scannedAt: dateFilter,
+
+        ...(hasBranchFilter
+          ? {
+              branchId: selectedBranch,
+            }
+          : {}),
+      },
+
+      select: {
+        claimedByAgentId: true,
+
+        client: {
+          select: {
+            loanAmount: true,
+          },
+        },
+      },
+    }),
+
+    // ===============================================
+    // MONTHLY COMMISSION
+    // ===============================================
+
+    prisma.commissionTransaction.groupBy({
+      by: ["receiverAgentId"],
+
+      where: {
+        receiverAgentId: {
+          in: agentIds,
+        },
+
+        createdAt: dateFilter,
+
+        commissionType: {
+          in: ["DIRECT", "DOWNLINE"],
+        },
+
+        ...(hasBranchFilter
+          ? {
+              commissionScan: {
+                is: {
+                  branchId: selectedBranch,
+                },
+              },
+            }
+          : {}),
+      },
+
+      _sum: {
+        commissionAmount: true,
+      },
+    }),
+
+  ]);
+
+  // =================================================
+  // SALES MAP
+  // =================================================
+
+  const salesMap = new Map<string, number>();
+
+  for (const scan of scans) {
+    const amount = Number(
+      scan.client.loanAmount ?? 0
+    );
+
+    salesMap.set(
+      scan.claimedByAgentId,
+
+      (
+        salesMap.get(scan.claimedByAgentId) ?? 0
+      ) + amount
+    );
+  }
+
+  // =================================================
+  // COMMISSION MAP
+  // =================================================
+
+  const commissionMap = new Map<string, number>();
+
+  for (const transaction of commissions) {
+    commissionMap.set(
+      transaction.receiverAgentId,
+
+      Number(
+        transaction._sum.commissionAmount ?? 0
+      )
+    );
+  }
+
+  // =================================================
+  // RESPONSE
+  // =================================================
+
+  const data = agents.map((agent) => {
+
+    const latestBranch =
+      agent.branches[0]?.branch;
+
+    return {
+      id: agent.id,
+
+      agentCode: agent.agentCode,
+
+      name: agent.fullName,
+
+      level: agent.level,
+
+      upline: agent.parentAgent
+        ? {
+            id: agent.parentAgent.id,
+
+            name: agent.parentAgent.fullName,
+
+            agentCode: agent.parentAgent.agentCode,
+          }
+        : null,
+
+      branch: latestBranch
+        ? {
+            branchCode: latestBranch.branchCode,
+
+            branchName:
+              latestBranch.companyName ??
+              latestBranch.location ??
+              latestBranch.branchCode,
+          }
+        : null,
+
+      status: agent.status,
+
+      sales: salesMap.get(agent.id) ?? 0,
+
+      commission: commissionMap.get(agent.id) ?? 0,
+    };
+  });
+
+  // =================================================
+  // FINAL RESPONSE
+  // =================================================
+
+  return {
+    data,
+
+    page,
+
+    pageSize,
+
+    total,
+
+    totalPages: Math.ceil(
+      total / pageSize
+    ),
+  };
+};

@@ -621,7 +621,7 @@ export default function ClientsPage() {
                   size={18}
                 />
 
-                Upload DBF
+                Upload
               </>
             )}
           </button>
@@ -1393,24 +1393,120 @@ export default function ClientsPage() {
                           </div>
 
 
+                          {/* DIRECT COMMISSION */}
                           <div className="w-full border-b border-neutralLight flex flex-col gap-y-custom-8 pb-custom-16">
-                              <div className="flex justify-between">
-                                      <h6 className="text-mdHeader">Commission</h6>
-                                      <p className="text-body"></p>
-                              </div>
-                              <div className="flex flex-col text-xs">
-                                  <div className="flex justify-between items-center gap-custom-8">
-                                      <h6 className="text-sm">( {scannedAgent?.agent?.status} ) SCAN STATUS</h6>
-                                       <p className="font-bold text-primaryHeader text-yellow-300">
-                                        ₱
-                                        {Number(
-                                         scannedAgent?.directCommission?.amount
-                                        ).toLocaleString()}
-                                      </p>
-                                  </div>
-                                  <p className="text-xs text-neutralMed">{scannedAgent?.directCommission?.rule?.piraRate}% Commission Rate</p>
-                              </div>
+
+                            <div className="flex justify-between">
+                              <h6 className="text-mdHeader">
+                                Commission
+                              </h6>
                             </div>
+
+                            <div className="flex flex-col gap-y-custom-8">
+
+                              {/* TOTAL DIRECT COMMISSION */}
+                              <div className="flex justify-between items-center gap-custom-8">
+                                <h6 className="text-sm">
+                                  ( {scannedAgent.agent.status} ) SCAN STATUS
+                                </h6>
+
+                                <p className="font-bold text-primaryHeader text-yellow-300">
+                                  ₱
+                                  {Number(
+                                    scannedAgent.directCommission.amount
+                                  ).toLocaleString("en-PH", {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                </p>
+                              </div>
+
+                              {/* COMMISSION RATE */}
+                              <p className="text-xs text-neutralMed">
+                                {scannedAgent.directCommission.rule.piraRate}% Commission Rate
+                              </p>
+
+                              {/* COMMISSION BREAKDOWN */}
+                              {scannedAgent.directCommission.additionalCommission > 0 && (
+                                <div
+                                  className="
+                                    bg-white/10
+                                    border
+                                    border-white/20
+                                    rounded-xl
+                                    p-4
+                                    mt-2
+                                    flex
+                                    flex-col
+                                    gap-custom-8
+                                  "
+                                >
+                                  <h6 className="text-sm font-semibold text-white">
+                                    Commission Breakdown
+                                  </h6>
+
+                                  {/* BASE COMMISSION */}
+                                  <div className="flex justify-between items-center">
+                                    <p className="text-sm text-gray-300">
+                                      Base Commission
+                                    </p>
+
+                                    <p className="text-sm font-semibold text-white">
+                                      ₱
+                                      {Number(
+                                        scannedAgent.directCommission.baseCommission
+                                      ).toLocaleString("en-PH", {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2,
+                                      })}
+                                    </p>
+                                  </div>
+
+                                  {/* ADDITIONAL COMMISSION */}
+                                  <div className="flex justify-between items-center">
+                                    <div>
+                                      <p className="text-sm text-gray-300">
+                                        Additional Commission
+                                      </p>
+
+                                      <p className="text-xs text-gray-400">
+                                        {scannedAgent.client.term} months loan term
+                                      </p>
+                                    </div>
+
+                                    <p className="text-sm font-bold text-green-300">
+                                      + ₱
+                                      {Number(
+                                        scannedAgent.directCommission.additionalCommission
+                                      ).toLocaleString("en-PH", {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2,
+                                      })}
+                                    </p>
+                                  </div>
+
+                                  {/* TOTAL */}
+                                  <div className="flex justify-between items-center border-t border-white/20 pt-custom-8">
+                                    <p className="text-sm font-semibold text-white">
+                                      Total Direct Commission
+                                    </p>
+
+                                    <p className="font-bold text-yellow-300">
+                                      ₱
+                                      {Number(
+                                        scannedAgent.directCommission.amount
+                                      ).toLocaleString("en-PH", {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2,
+                                      })}
+                                    </p>
+                                  </div>
+
+                                </div>
+                              )}
+
+                            </div>
+                          </div>
 
                           {/* PAYOUT CHANNEL */}
                           <div className="w-full flex flex-col gap-y-custom-16">

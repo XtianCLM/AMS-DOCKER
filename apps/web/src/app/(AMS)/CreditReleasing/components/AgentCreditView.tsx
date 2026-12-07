@@ -367,74 +367,65 @@ export default function AgentCreditView() {
               DATE RANGE PICKER
           ================================== */}
 
-          <div
-            className="
-              flex
-              flex-col
-              gap-4
-              sm:flex-row
-              sm:items-end
-              
-            "
-          >
-            <div
-              className="
-                flex
-                w-full
-                min-w-0
-                flex-col
-                gap-2
-                sm:max-w-md
-              "
-            >
 
-              <DateRangePicker
-                value={dateRangeValue}
-                onChange={handleDateRangeChange}
-                placeholder="Select commission period"
-              />
-            </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
 
-            {/* CLEAR DATES */}
-
-            <button
-              type="button"
-              onClick={clearDateRange}
-              disabled={!startDate && !endDate}
-              className="
-                inline-flex
-                shrink-0
-                cursor-pointer
-                items-center
-                justify-center
-                gap-2
-                rounded-lg
-                border
-                border-neutralMed
-                px-4
-                text-sm
-                text-neutralPrimary
-                transition
-                hover:bg-neutralLight
-                disabled:cursor-not-allowed
-                disabled:opacity-50
-              "
-            >
-              <X className="h-4 w-4" />
-
-              Clear Dates
-            </button>
+          {/* DATE RANGE PICKER */}
+          <div className="w-full min-w-0 sm:max-w-md">
+            <DateRangePicker
+              value={dateRangeValue}
+              onChange={handleDateRangeChange}
+              placeholder="Select commission period"
+            />
           </div>
 
-          {/* INVALID DATE RANGE */}
+          {/* CLEAR DATES */}
+          <button
+            type="button"
+            onClick={clearDateRange}
+            disabled={!startDate && !endDate}
+            className="
+              inline-flex
+              h-12
+              cursor-pointer
+              shrink-0
+              items-center
+              justify-center
+              gap-2
+              rounded-lg
+              border
+              border-slate-200
+              bg-white
+              px-4
+              text-sm
+              font-medium
+              text-slate-600
+              shadow-sm
+              transition-all
+              duration-200
+              hover:border-slate-300
+              hover:bg-slate-50
+              hover:text-slate-800
+              active:bg-slate-100
+              disabled:cursor-not-allowed
+              disabled:border-slate-100
+              disabled:bg-slate-50
+              disabled:text-slate-300
+              disabled:shadow-none
+            "
+          >
+            <X className="h-4 w-4" />
+            Clear Dates
+          </button>
+        </div>
 
-          {startDate &&
-            endDate &&
-            !isValidDateRange && (
-              <p className="text-xs font-medium text-negative">
-                End date must not be before start date.
-              </p>
-            )}
+        {/* INVALID DATE RANGE */}
+        {startDate && endDate && !isValidDateRange && (
+          <p className="mt-2 text-xs font-medium text-negative">
+            End date must not be before start date.
+          </p>
+        )}
+
         </div>
 
         {/* ==================================

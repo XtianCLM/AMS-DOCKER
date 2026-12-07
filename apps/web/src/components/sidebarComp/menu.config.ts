@@ -10,6 +10,7 @@ import {
   TrendingUp,
   LayoutDashboard,
   Trophy,
+  BanknoteArrowUp
 } from "lucide-react";
 
 import { MenuSection } from "@repo/shared";
@@ -24,31 +25,38 @@ export const MENU_SECTIONS: MenuSection[] = [
         icon: LayoutDashboard,
         permission: "ADMIN_MANAGE",
       },
+     
       {
-        label: "Leader Board",
+        label: "Reports",
+        path: "/Reports",
+        icon: BarChart3,
+        permission: "ADMIN_MANAGE",
+      },
+       {
+        label: "Leaderboard",
         path: "/LeaderBoard",
         icon: Trophy,
         permission: "ADMIN_MANAGE",
       },
       {
-        label: "SSP Operations",
+        label: "Operations",
         path: "/",
         icon: Cog,
         permission: "AGENT_VIEW",
       },
       {
-        label: "Agent Administration",
+        label: "Registry",
         icon: User,
         permission: "AGENT_VIEW",
         children: [
           {
-            label: "Agent Master List",
+            label: "Masterlist",
             path: "/Agents",
             icon: UserPlus,
             permission: "AGENT_VIEW",
           },
           {
-            label: "Agent Registration",
+            label: "Registration",
             path: "/Registration",
             icon: FilePlus,
             permission: "AGENT_VIEW",
@@ -56,32 +64,27 @@ export const MENU_SECTIONS: MenuSection[] = [
         ],
       },
         
-      {
-        label: "Agents Reports",
-        path: "/Reports",
-        icon: BarChart3,
-        permission: "ADMIN_MANAGE",
-      },
+   
     ],
   },
   {
     title: "Operations",
     items: [
       {
-        label: "Reactivation Request",
+        label: "Reactivation",
         path: "/Reactivation",
         icon: ClipboardCheck,
         permission: "REPORT_VIEW",
       },
       {
-        label: "Agent Reassignment",
+        label: "Reassignment",
         path: "/Reassignment",
         icon: Repeat,
         permission: "AGENT_VIEW",
       },
 
       {
-        label: "Agent Promotions",
+        label: "Promotions",
         path: "/Promotion",
         icon: TrendingUp,
         permission:"AGENT_VIEW"
@@ -92,15 +95,15 @@ export const MENU_SECTIONS: MenuSection[] = [
     title: "Transactions",
     items:[
         {
-          label: "Agent Transaction",
+          label: "Transactions",
           path: "/Transaction",
           icon: CreditCard,
           permission: "AGENT_VIEW",
         },
         {
-          label: "Credit Releasing",
+          label: "Disbursement",
           path: "/CreditReleasing",
-          icon: CreditCard,
+          icon: BanknoteArrowUp,
           permission: "REPORT_VIEW",
         }
     

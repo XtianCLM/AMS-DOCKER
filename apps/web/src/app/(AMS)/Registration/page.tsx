@@ -61,11 +61,34 @@ export default function DashboardPage() {
 
     const { user } = useAuth();
 
+    const isRegistrationAdmin =
+      user?.roles?.some((role) =>
+        ["ADMIN", "OPERATIONS"].includes(role)
+      ) ?? false;
+
+
     const canViewPendingRegistration =
-      user?.permissions?.includes("REPORT_VIEW") ?? false;
+      isRegistrationAdmin &&
+      (
+        user?.permissions?.includes(
+          "REPORT_VIEW"
+        ) ?? false
+      );
+
 
     const canViewRegistration =
-      !canViewPendingRegistration;
+      (
+        user?.permissions?.includes(
+          "AGENT_VIEW"
+        ) ?? false
+      ) &&
+      !isRegistrationAdmin &&
+      !(
+        user?.permissions?.includes(
+          "REPORT_VIEW"
+        ) ?? false
+      );
+
 
     // ==========================================
     // ACTIVE TAB
@@ -75,7 +98,6 @@ export default function DashboardPage() {
       canViewPendingRegistration
         ? "pending-registration"
         : "registration";
-
   const [activeStep, setActiveStep] =
     useState<REGISTRATION_STEP>(
       "personal-details"

@@ -59,5 +59,33 @@ export const registerSocketEvents = (io: Server) => {
       console.log("Client disconnected:", socket.id);
     });
 
+    // ==========================================
+    // ADMIN PENDING AGENT REGISTRATION ROOM
+    // ==========================================
+
+    socket.on(
+      "join-admin-registration-room",
+      () => {
+
+        socket.join(
+          "admin:registrations"
+        );
+
+        console.log(
+          "Admin joined room: admin:registrations"
+        );
+      }
+    );
+
+    socket.on(
+      "leave-admin-registration-room",
+      () => {
+
+        socket.leave(
+          "admin:registrations"
+        );
+      }
+    );
+
   });
 };

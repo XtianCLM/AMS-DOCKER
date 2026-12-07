@@ -5,7 +5,6 @@ import SummaryCard from "./components/summaryCard";
 import {
   useAgentsNearMaintenanceExpiry,
   useReportsAnalytics,
-  useTopEarningAgents,
 } from "@/hooks/reports/userReports";
 
 import {
@@ -13,7 +12,6 @@ import {
   useRouter,
   useSearchParams,
 } from "next/navigation";
-import TopEarningAgentsTable from "./components/topAgent";
 import { Coins, CreditCard, PiggyBank, Wallet } from "lucide-react";
 import MaintenanceNearExpiryTable from "./components/expireryAgent";
 import { useState } from "react";
@@ -21,6 +19,7 @@ import AgentCommissionReport from "./components/AgentCommissionReport";
 import { ReportType } from "@repo/shared";
 import { defaultEndPeriod, defaultStartPeriod } from "./helper/dateFormat.helper";
 import BranchCommissionReport from "./components/BranchCommissionReport";
+import AgentManagement from "./components/AgentManagement";
 
 const formatMoney = (value?: number | string | null) => {
   return `₱${Number(value ?? 0).toLocaleString()}`;
@@ -31,7 +30,6 @@ export default function ReportsAnalytics() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const page = Number(searchParams.get("page") ?? 1);
   const expiryPage = Number(searchParams.get("expiryPage") ?? 1);
 
   const now = new Date();
@@ -50,8 +48,6 @@ export default function ReportsAnalytics() {
   const [searchName, setSearchName] = useState("");
 
 
-  const limit = 5;
-
 
 
   const selectedMonth =
@@ -62,14 +58,6 @@ export default function ReportsAnalytics() {
     data,
     isLoading: isReportsLoading,
   } = useReportsAnalytics({
-    month: selectedMonth,
-  });
-  const {
-    data: top,
-    isLoading: isTopLoading,
-  } = useTopEarningAgents({
-    page,
-    limit,
     month: selectedMonth,
   });
 
@@ -152,8 +140,8 @@ export default function ReportsAnalytics() {
       
       <div className="flex justify-between items-center">
         <ModuleHeader
-          title="Reports &"
-          subtitle="Analytics"
+          title="Agents"
+          subtitle="Report"
         />
 
         <input
@@ -232,7 +220,7 @@ export default function ReportsAnalytics() {
           "
         >
           <div className="flex flex-col gap-custom-16">
-            <div className="border border-neutralMed rounded-xl shadow-sm">
+            {/* <div className="border border-neutralMed rounded-xl shadow-sm">
                 <div className="p-custom-16 border-b border-neutralMed">
                   <h3 className="font-semibold text-mainPrimary">
                     Top Performer Agents
@@ -247,7 +235,7 @@ export default function ReportsAnalytics() {
                     updateQueryParams("page", nextPage)
                   }
                 />
-            </div>
+            </div> */}
             <div className="border border-neutralMed rounded-xl shadow-sm">
                 <div className="p-custom-16 border-b border-neutralMed">
                   <h3 className="font-semibold text-mainPrimary">
@@ -422,6 +410,12 @@ export default function ReportsAnalytics() {
       </div>
 
 
+      
+          <AgentManagement
+           
+          />
+
+
       <div className="border border-neutralMed rounded-xl shadow-sm">
           <div className="p-custom-16 border-b border-neutralMed">
             <h3 className="font-semibold text-mainPrimary">
@@ -575,6 +569,8 @@ export default function ReportsAnalytics() {
               Generate Report
             </button>
           </div>
+
+
 
           {reportType === "AGENT" ? (
             <AgentCommissionReport

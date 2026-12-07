@@ -76,3 +76,14 @@ export interface AdminPromotionRecommendationSocketPayload {
   createdAt: Date | string;
 }
 
+
+
+export interface AdminPendingRegistrationSocketPayload {
+  agentId: string;
+  agentCode: string;
+  agentName: string;
+  agentLevel: "L1" | "L2" | "L3";
+  branchCode: string;
+  status: "PENDING";
+  createdAt: string;
+}

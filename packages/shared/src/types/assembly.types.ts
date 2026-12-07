@@ -1,41 +1,55 @@
-export type AssemblyStatus =
-  | "PENDING"
-  | "PROCESSING"
-  | "COMPLETED"
-  | "PARTIAL"
-  | "FAILED";
+import { AssemblyRecipientScope } from "../schemas/general/assembly.schema";
 
-export type AssemblySmsStatus =
-  | "PENDING"
-  | "SENDING"
-  | "SENT"
-  | "FAILED";
+// ==========================================
+// RECIPIENT SUMMARY
+// ==========================================
 
-export interface CreateAssemblyPayload {
-  meetingDate: string;
-  message: string;
-}
 
-export interface AssemblyAnnouncement {
-  id: string;
-  meetingDate: string;
-  message: string;
 
-  status: AssemblyStatus;
+export interface AssemblyRecipientSummary {
+  recipientScope: AssemblyRecipientScope;
 
+  branchId: string | null;
+  branchName: string | null;
+
+  totalAgents: number;
   totalRecipients: number;
-  sentCount: number;
-  failedCount: number;
 
-  createdAt: string;
-  updatedAt: string;
+  invalidPhoneCount: number;
+  duplicatePhoneCount: number;
+  skippedCount: number;
 }
 
-export interface CreateAssemblyResponse {
+// ==========================================
+// RECIPIENT RESPONSE
+// ==========================================
+
+export interface AssemblyRecipientResponse {
+  success: boolean;
   message: string;
-  data: AssemblyAnnouncement;
+  data: AssemblyRecipientSummary;
 }
 
-export interface AssemblyListResponse {
-  data: AssemblyAnnouncement[];
+// ==========================================
+// DECLARE ASSEMBLY RESULT
+// ==========================================
+
+export interface DeclareAssemblyResult
+  extends AssemblyRecipientSummary {
+  assemblyDate: string;
+  description: string;
+  smsMessage: string;
+
+  acceptedCount: number;
+  failedCount: number;
+}
+
+// ==========================================
+// DECLARE ASSEMBLY RESPONSE
+// ==========================================
+
+export interface DeclareAssemblyResponse {
+  success: boolean;
+  message: string;
+  data: DeclareAssemblyResult;
 }

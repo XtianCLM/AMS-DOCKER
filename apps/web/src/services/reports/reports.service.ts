@@ -4,18 +4,17 @@ import {
   AgentCommissionDetailsPrintParams,
   AgentCommissionDetailsResponse,
   AgentCommissionReportParams,
-    CommissionDetailType,
+    AgentManagementParams,
+    AgentManagementResponse,
     CommissionPrintParams,
     CommissionPrintResponse,
     CommissionReportResponse,
     GetAgentCommissionDetailsApiResponse,
-    GetAgentCommissionReportApiResponse,
     GetCommissionPrintApiResponse,
     GetCommissionReportApiResponse,
     GetMaintenanceNearExpiryApiResponse,
   GetReportsAnalyticsApiResponse,
   GetTopEarningAgentsApiResponse,
-  PaginatedAgentCommissionReportResponse,
   PaginatedMaintenanceNearExpiryResponse,
   PaginatedTopEarningAgentsResponse,
   ReportsAnalyticsResponse,
@@ -169,31 +168,84 @@ export const getCommissionPrintReport = async (
   return response.data.data;
 };
 
+export const getAgentCommissionDetailsPrint = async ({
+  agentId,
+  detailType,
+  startPeriod,
+  endPeriod,
+}: AgentCommissionDetailsPrintParams): Promise<
+  Omit<
+    AgentCommissionDetailsResponse,
+    "page" | "limit" | "total" | "totalPages"
+  >
+> => {
+  const response = await api.get<{
+    data: Omit<
+      AgentCommissionDetailsResponse,
+      "page" | "limit" | "total" | "totalPages"
+    >;
+  }>(
+    `/reports/agent-commission/${agentId}/details/print`,
+    {
+      params: {
+        detailType,
+        startPeriod,
+        endPeriod,
+      },
+    }
+  );
 
+  return response.data.data;
+};
 
-export const getAgentCommissionDetailsPrint =
-  async ({
-    agentId,
-    detailType,
-    startPeriod,
-    endPeriod,
-  }: {
-    agentId: string;
-    detailType: CommissionDetailType;
-    startPeriod: string;
-    endPeriod: string;
-  }): Promise<AgentCommissionDetailsResponse> => {
-    const response =
-      await api.get<GetAgentCommissionDetailsApiResponse>(
-        `/reports/agent-commission/${agentId}/details/print`,
-        {
-          params: {
-            detailType,
-            startPeriod,
-            endPeriod,
-          },
-        }
-      );
+export const getAgentManagementService = async (
+  params: AgentManagementParams
+): Promise<AgentManagementResponse> => {
 
-    return response.data.data;
-  };
+  const response =
+    await api.get<AgentManagementResponse>(
+      "/reports/agents",
+      {
+        params: {
+
+          page: params.page,
+
+          pageSize: params.pageSize ?? 10,
+
+          period: params.period ?? "MONTHLY",
+
+          company: params.company ?? "ALL",
+
+          branch: params.branch ?? "ALL",
+
+          level: params.level ?? "ALL",
+
+          status: params.status ?? "ALL",
+
+          // =====================================
+          // MONTHLY FILTER
+          // =====================================
+
+          month: params.month,
+
+          year: params.year,
+
+          // =====================================
+          // EXISTING CUSTOM DATE PARAMETERS
+          // =====================================
+
+          startDate:
+            params.period === "CUSTOM"
+              ? params.startDate
+              : undefined,
+
+          endDate:
+            params.period === "CUSTOM"
+              ? params.endDate
+              : undefined,
+        },
+      }
+    );
+
+  return response.data;
+};

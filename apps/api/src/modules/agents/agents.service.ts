@@ -10,6 +10,7 @@ import { AgentLevel, AgentRegistrationReason, AgentStatus,NotificationType, Reco
 import { sendAgentApprovalEmail } from "./utils/email.service";
 
 import {
+  emitAdminPendingRegistration,
   emitAdminPromotionRecommendation,
   emitAdminReactivationApproval,
   emitUplineReactivationApproval,
@@ -967,6 +968,41 @@ export const registerAgent = async (
     }
   );
 
+
+  // ==========================================
+  // 15. NOTIFY ADMIN OF PENDING REGISTRATION
+  // ==========================================
+
+  if (result.requiresApproval) {
+
+    try {
+
+      emitAdminPendingRegistration({
+        agentId: result.agent.id,
+
+        agentCode: result.agent.agentCode,
+
+        agentName: result.agent.fullName,
+
+        agentLevel: result.agent.level,
+
+        branchCode: result.branch.branchCode,
+
+        status: "PENDING",
+
+        createdAt:
+          result.agent.createdAt.toISOString(),
+      });
+
+    } catch (error) {
+
+      console.error(
+        "[Registration Socket Notification Error]",
+        error
+      );
+    }
+  }
+
   // ==========================================
   // 15. SEND ACTIVATION NOTIFICATIONS
   // ==========================================
@@ -995,7 +1031,7 @@ export const registerAgent = async (
     }
 
   // ==========================================
-  // 16. RETURN REGISTRATION RESULT
+  // 17. RETURN REGISTRATION RESULT
   // ==========================================
 
   return {

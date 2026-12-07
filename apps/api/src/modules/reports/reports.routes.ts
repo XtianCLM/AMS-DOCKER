@@ -3,6 +3,7 @@ import { authenticateToken } from "../auth/auth.middleware";
 import {
   getAgentCommissionDetailsController,
     getAgentCommissionDetailsPrintController,
+    getAgentManagementController,
     getAgentsNearMaintenanceExpiryController,
   getCommissionPrintController,
   getCommissionReportController,
@@ -62,4 +63,9 @@ router.get(
   getAgentCommissionDetailsPrintController
 );
 
+
+router.get(
+  "/agents",
+  getAgentManagementController
+);
 export default router;

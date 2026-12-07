@@ -7,6 +7,7 @@ export * from "./schemas/registration/registration.schema";
 export * from "./schemas/updateAcc/updateAcc.schema";
 export * from "./schemas/general/commission.schema";
 export * from "./schemas/general/creditrelease.schema";
+export * from "./schemas/general/assembly.schema";
 
 // module types
 export * from "./types/clients.types";
@@ -21,6 +22,7 @@ export * from "./types/withdrawal.types";
 export * from "./types/reports.types";
 export * from "./types/permission.types";
 export * from "./types/bodDashboard.types";
+export * from "./types/assembly.types";
 
 
 

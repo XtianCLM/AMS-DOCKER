@@ -1,6 +1,6 @@
 // src/socket/socketEmitter.ts
 
-import { AdminPromotionRecommendationSocketPayload, AdminReactivationPaymentSocketPayload, AdminReactivationWithdrawSocketPayload, AgentCreditReleasedSocketPayload, NotificationPayload, ReactivationApprovalSocketBranchPayload, ReactivationApprovalSocketPayload } from "@repo/shared";
+import { AdminPendingRegistrationSocketPayload, AdminPromotionRecommendationSocketPayload, AdminReactivationPaymentSocketPayload, AdminReactivationWithdrawSocketPayload, AgentCreditReleasedSocketPayload, NotificationPayload, ReactivationApprovalSocketBranchPayload, ReactivationApprovalSocketPayload } from "@repo/shared";
 import { getIO } from "./index";
 
 
@@ -97,6 +97,25 @@ export const emitAgentCreditReleased = (
 
   io.to("admin:credit-releasing").emit(
     "agent-credit-released",
+    payload
+  );
+};
+
+
+// ==========================================
+// ADMIN PENDING AGENT REGISTRATION
+// ==========================================
+
+export const emitAdminPendingRegistration = (
+  payload: AdminPendingRegistrationSocketPayload
+) => {
+
+  const io = getIO();
+
+  io.to(
+    "admin:registrations"
+  ).emit(
+    "admin-registration-pending",
     payload
   );
 };

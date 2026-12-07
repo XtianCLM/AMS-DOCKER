@@ -15,6 +15,7 @@ import SweetAlert from "@/components/modal/Swal";
 
 import axios from "axios";
 import { useEffect } from "react";
+import { getDefaultRoute } from "@/components/helper/defaultRoute";
 
 interface ApiErrorResponse {
   code?: string;
@@ -44,118 +45,120 @@ export default function LoginPage() {
 const onSubmit = async (
   data: LoginSchema
 ) => {
+
   try {
 
     await mutateAsync(data);
+
+    // =================================================
+    // RETRIEVE AUTHENTICATED USER
+    // =================================================
+
+    const authenticatedUser =
+      await refreshUser();
+
+    if (!authenticatedUser) {
+
+      await SweetAlert.errorAlert(
+        "Login Failed",
+        "Unable to retrieve your account information."
+      );
+
+      return;
+    }
 
     toast.success(
       "Login successful"
     );
 
-    const user =
-      await refreshUser();
+    // =================================================
+    // ROLE AND PERMISSION BASED REDIRECT
+    // =================================================
 
-    if (
-      user?.permissions.includes(
-        "PROFILE_ACCESS"
-      )
-    ) {
-      router.replace("/Profile");
-      return;
-    }
-
-    if (
-      user?.permissions.includes(
-        "DASHBOARD_ACCESS"
-      )
-    ) {
-      router.replace("/");
-      return;
-    }
-
-    router.replace("/unauthorized");
+    router.replace(
+      getDefaultRoute(authenticatedUser)
+    );
 
   } catch (error: unknown) {
 
-  if (
-    axios.isAxiosError<ApiErrorResponse>(
-      error
-    )
-  ) {
+    if (
+      axios.isAxiosError<ApiErrorResponse>(
+        error
+      )
+    ) {
 
-    const code =
-      error.response?.data?.code;
+      const code =
+        error.response?.data?.code;
 
-    switch (code) {
+      switch (code) {
 
-      case "ACCOUNT_DROPPED":
-        await SweetAlert.errorAlert(
-          "Account Dropped",
-          "Your account has been dropped by management. Kindly coordinate with your branch for clarification and further instructions."
-        );
-        return;
+        case "ACCOUNT_DROPPED":
 
-      case "ACCOUNT_SUSPENDED":
-        await SweetAlert.errorAlert(
-          "Account Suspended",
-          "Your account is currently under suspension. Kindly coordinate with your branch for clarification and further instructions."
-        );
-        return;
+          await SweetAlert.errorAlert(
+            "Account Dropped",
+            "Your account has been dropped by management. Kindly coordinate with your branch for clarification and further instructions."
+          );
 
-      case "ACCOUNT_INACTIVE":
-        await SweetAlert.errorAlert(
-          "Account Inactive",
-          "Your account is inactive."
-        );
-        return;
+          return;
 
-      case "INVALID_CREDENTIALS":
-        await SweetAlert.errorAlert(
-          "Login Failed",
-          "Invalid username or password."
-        );
-        return;
+
+        case "ACCOUNT_SUSPENDED":
+
+          await SweetAlert.errorAlert(
+            "Account Suspended",
+            "Your account is currently under suspension. Kindly coordinate with your branch for clarification and further instructions."
+          );
+
+          return;
+
+
+        case "ACCOUNT_INACTIVE":
+
+          await SweetAlert.errorAlert(
+            "Account Inactive",
+            "Your account is inactive."
+          );
+
+          return;
+
+
+        case "INVALID_CREDENTIALS":
+
+          await SweetAlert.errorAlert(
+            "Login Failed",
+            "Invalid username or password."
+          );
+
+          return;
+      }
     }
-  }
 
-  await SweetAlert.errorAlert(
-    "Error",
-    "Something went wrong."
-  );
-}
+    await SweetAlert.errorAlert(
+      "Error",
+      "Something went wrong."
+    );
+  }
 };
 
-  useEffect(() => {
-    if (loading || !user) {
-      return;
-    }
+ // =====================================================
+// REDIRECT ALREADY AUTHENTICATED USERS
+// =====================================================
 
-    if (
-      user.permissions.includes(
-        "PROFILE_ACCESS"
-      )
-    ) {
-      router.replace("/Profile");
-      return;
-    }
+useEffect(() => {
 
-    if (
-      user.permissions.includes(
-        "DASHBOARD_ACCESS"
-      )
-    ) {
-      router.replace("/");
-      return;
-    }
+  if (loading || !user) {
+    return;
+  }
 
-    router.replace(
-      "/unauthorized"
-    );
-  }, [
-    loading,
-    user,
-    router,
-  ]);
+  router.replace(
+    getDefaultRoute(user)
+  );
+
+}, [
+  loading,
+  user,
+  router,
+]);
   return (
     <div className="relative min-h-screen bg-white text-mainPrimary w-full flex gap-custom-16 overflow-hidden">
         <div className="w-full flex flex-col-reverse gap-y-12 lg:flex-row z-50">

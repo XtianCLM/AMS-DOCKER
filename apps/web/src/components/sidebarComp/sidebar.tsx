@@ -21,7 +21,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MENU_SECTIONS } from "./menu.config";
 import { useRef, useState, useEffect } from "react";
-import { MenuItem, MenuSection, ReactivationApprovalSocketBranchPayload } from "@repo/shared";
+import { AdminPendingRegistrationSocketPayload, MenuItem, MenuSection, ReactivationApprovalSocketBranchPayload } from "@repo/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useMyReactivationApprovals } from "@/hooks/reactivation/useReactivation";
 import { socket } from "@/lib/socket";
@@ -33,11 +33,13 @@ const menuItemClass =
 type SidebarProps = {
   isOpen: boolean;
   onToggle: () => void;
+  onDeclareAssembly: () => void;
 };
 
 export default function Sidebar({
   isOpen,
   onToggle,
+  onDeclareAssembly,
 }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -48,6 +50,7 @@ export default function Sidebar({
   const [newTransactionCount, setNewTransactionCount] = useState(0);
   const [branchReactivationResultCount,setBranchReactivationResultCount] = useState(0);
   const [newPromotionCount,setNewPromotionCount] = useState(0);
+  const [newRegistrationCount,setNewRegistrationCount] = useState(0);
 
 
   // dbf Upload 
@@ -373,6 +376,99 @@ export default function Sidebar({
     isBranchAccount,
     queryClient,
   ]);
+
+  // ==========================================
+  // PENDING AGENT REGISTRATION NOTIFICATIONS
+  // ==========================================
+
+  useEffect(() => {
+
+    if (!user || !isAdmin) {
+      return;
+    }
+
+    // ----------------------------------------
+    // JOIN REGISTRATION ROOM
+    // ----------------------------------------
+
+    const joinRegistrationRoom = () => {
+
+      socket.emit(
+        "join-admin-registration-room"
+      );
+    };
+
+
+    // ----------------------------------------
+    // HANDLE NEW PENDING REGISTRATION
+    // ----------------------------------------
+
+    const handlePendingRegistration = (
+      payload: AdminPendingRegistrationSocketPayload
+    ) => {
+
+      if (payload.status !== "PENDING") {
+        return;
+      }
+
+      setNewRegistrationCount(
+        (previous) => previous + 1
+      );
+    };
+
+
+    // ----------------------------------------
+    // REGISTER SOCKET LISTENERS
+    // ----------------------------------------
+
+    socket.on(
+      "admin-registration-pending",
+      handlePendingRegistration
+    );
+
+    socket.on(
+      "connect",
+      joinRegistrationRoom
+    );
+
+
+    // ----------------------------------------
+    // JOIN IF ALREADY CONNECTED
+    // ----------------------------------------
+
+    if (socket.connected) {
+      joinRegistrationRoom();
+    }
+
+
+    // ----------------------------------------
+    // CLEANUP
+    // ----------------------------------------
+
+    return () => {
+
+      socket.off(
+        "admin-registration-pending",
+        handlePendingRegistration
+      );
+
+      socket.off(
+        "connect",
+        joinRegistrationRoom
+      );
+
+      if (socket.connected) {
+
+        socket.emit(
+          "leave-admin-registration-room"
+        );
+      }
+    };
+
+  }, [
+    user,
+    isAdmin,
+  ]);
   
   const reactivationBadgeCount =
     isBranchAccount
@@ -380,24 +476,55 @@ export default function Sidebar({
       : pendingApprovalCount;
 
   const handleMenuClick = (
-      path?: string
-    ) => {
-      if (!path) return;
+    path?: string
+  ) => {
 
-      if (path.startsWith("/Reactivation")) {
-        setBranchReactivationResultCount(0);
-      }
+    if (!path) return;
 
-      if (path.startsWith("/Transaction")) {
-        setNewTransactionCount(0);
-      }
 
-      if (
-        path.startsWith("/Promotion")
-      ) {
-        setNewPromotionCount(0);
-      }
-    };
+    // ========================================
+    // REACTIVATION NOTIFICATIONS
+    // ========================================
+
+    if (
+      path.startsWith("/Reactivation")
+    ) {
+      setBranchReactivationResultCount(0);
+    }
+
+
+    // ========================================
+    // TRANSACTION NOTIFICATIONS
+    // ========================================
+
+    if (
+      path.startsWith("/Transaction")
+    ) {
+      setNewTransactionCount(0);
+    }
+
+
+    // ========================================
+    // PROMOTION NOTIFICATIONS
+    // ========================================
+
+    if (
+      path.startsWith("/Promotion")
+    ) {
+      setNewPromotionCount(0);
+    }
+
+
+    // ========================================
+    // REGISTRATION NOTIFICATIONS
+    // ========================================
+
+    if (
+      path.startsWith("/Registration")
+    ) {
+      setNewRegistrationCount(0);
+    }
+  };
   return (
     <div
       className={`
@@ -512,7 +639,7 @@ export default function Sidebar({
             )
           ) : isOpen ? (
             <>
-              Initialize SSP
+              Upload SSP
 
               <Cpu />
             </>
@@ -521,46 +648,46 @@ export default function Sidebar({
           )}
         </button>
 
-        {/* <button
+       {isAdmin && (
+        <button
           type="button"
+          onClick={onDeclareAssembly}
+          title="Declare Assembly"
           className={`
             inline-flex
             items-center
-            ${isOpen
-              ? "justify-between"
-              : "justify-center"
+            ${
+              isOpen
+                ? "justify-between"
+                : "justify-center"
             }
             w-full
-            border-darkPrimary
+            gap-2
+            rounded-lg
             border-2
+            border-darkPrimary
+            px-4
+            py-2
             text-darkPrimary
+            cursor-pointer
+            transition-all
+            duration-300
             hover:bg-secondary
             hover:text-white
             hover:border-secondary
-            cursor-pointer
-            py-2
-            rounded-lg
-            px-4
-            transition-all
-            duration-300
             disabled:opacity-50
             disabled:cursor-not-allowed
           `}
         >
-          
-        { isOpen ? (
-          <>
+          {isOpen && (
+            <span className="text-sm font-semibold">
               Declare Assembly
+            </span>
+          )}
 
-              <MessageSquareText />
-            </>
-
-        ):
-            <MessageSquareText />
-        }
-            
-         
-        </button> */}
+          <MessageSquareText className="h-5 w-5 shrink-0" />
+        </button>
+      )}
       </div>
 
 
@@ -633,6 +760,11 @@ export default function Sidebar({
                         )
                     );
 
+                    const showRegistrationBadge =
+                      isAdmin &&
+                      label === "Agent Administration" &&
+                      newRegistrationCount > 0;
+
                     return (
                       <li key={label}>
                         <button
@@ -656,13 +788,52 @@ export default function Sidebar({
                             }
                           `}
                         >
-                          <div className="flex items-center gap-2">
-                            {isOpen && <span>{label}</span>}
+                            <div className="relative flex items-center gap-2">
 
-                            {!isOpen && (
-                              <Icon className="w-5" />
-                            )}
-                          </div>
+                              {isOpen && (
+                                <span>{label}</span>
+                              )}
+
+                              {!isOpen && (
+                                <Icon className="w-5" />
+                              )}
+
+                              {/* REGISTRATION NOTIFICATION BADGE */}
+
+                              {showRegistrationBadge && (
+
+                                <span
+                                  className={`
+                                    flex
+                                    min-w-5
+                                    h-5
+                                    px-1
+                                    items-center
+                                    justify-center
+                                    rounded-full
+                                    bg-negative
+                                    text-white
+                                    text-[10px]
+                                    font-bold
+                                    leading-none
+
+                                    ${
+                                      !isOpen
+                                        ? "absolute -top-3 -right-3"
+                                        : ""
+                                    }
+                                  `}
+                                >
+
+                                  {newRegistrationCount > 99
+                                    ? "99+"
+                                    : newRegistrationCount}
+
+                                </span>
+
+                              )}
+
+                            </div>
 
                           {isOpen && (
                             <ChevronDown
@@ -677,36 +848,110 @@ export default function Sidebar({
 
                         {expanded[label] && isOpen && (
                           <ul className="mt-2 flex flex-col gap-2 bg-white p-3 rounded-md shadow">
-                            {children.map((child) => {
-                              const ChildIcon = child.icon;
+                              {children.map((child) => {
 
-                              const isChildActive = Boolean(
-                                child.path &&
-                                  (pathname === child.path ||
-                                    pathname.startsWith(
-                                      child.path + "/"
-                                    ))
-                              );
+                                const ChildIcon =
+                                  child.icon;
 
-                              return (
-                                <li key={child.label}>
-                                  <Link
-                                    href={child.path!}
-                                    className={`
-                                      flex items-center justify-between px-3 py-2 rounded-md text-sm
-                                      ${
-                                        isChildActive
-                                          ? "text-mainPrimary font-bold"
-                                          : "text-neutralPrimary hover:text-mainPrimary"
+                                const isChildActive = Boolean(
+                                  child.path &&
+                                    (
+                                      pathname === child.path ||
+                                      pathname.startsWith(
+                                        child.path + "/"
+                                      )
+                                    )
+                                );
+
+                                // ======================================
+                                // REGISTRATION NOTIFICATION BADGE
+                                // ======================================
+
+                                const showRegistrationBadge =
+                                  isAdmin &&
+                                  child.path === "/Registration" &&
+                                  newRegistrationCount > 0;
+
+
+                                return (
+
+                                  <li key={child.label}>
+
+                                    <Link
+                                      href={child.path!}
+
+                                      onClick={() =>
+                                        handleMenuClick(child.path)
                                       }
-                                    `}
-                                  >
-                                    <span>{child.label}</span>
-                                    <ChildIcon className="w-4" />
-                                  </Link>
-                                </li>
-                              );
-                            })}
+
+                                      className={`
+                                        flex
+                                        items-center
+                                        justify-between
+                                        px-3
+                                        py-2
+                                        rounded-md
+                                        text-sm
+
+                                        ${
+                                          isChildActive
+                                            ? "text-mainPrimary font-bold"
+                                            : "text-neutralPrimary hover:text-mainPrimary"
+                                        }
+                                      `}
+                                    >
+
+                                      <span>
+                                        {child.label}
+                                      </span>
+
+
+                                      <div className="relative flex items-center gap-2">
+
+                                        <ChildIcon className="w-4" />
+
+
+                                        {/* PENDING REGISTRATION BADGE */}
+
+                                        {showRegistrationBadge && (
+
+                                          <span
+                                            className="
+                                              absolute
+                                              -top-3
+                                              -right-3
+                                              flex
+                                              min-w-5
+                                              h-5
+                                              px-1
+                                              items-center
+                                              justify-center
+                                              rounded-full
+                                              bg-negative
+                                              text-white
+                                              text-[10px]
+                                              font-bold
+                                              leading-none
+                                            "
+                                          >
+
+                                            {newRegistrationCount > 99
+                                              ? "99+"
+                                              : newRegistrationCount}
+
+                                          </span>
+
+                                        )}
+
+                                      </div>
+
+                                    </Link>
+
+                                  </li>
+
+                                );
+
+                              })}
                           </ul>
                         )}
                       </li>

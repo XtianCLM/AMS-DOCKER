@@ -38,7 +38,10 @@ export interface ScannedAgentResponse {
 
   directCommission: {
     amount: number;
-
+    baseCommission: number;
+    minimumCommission: number;
+    additionalCommission: number;
+    
     rule: {
       id: string;
       formulaType: string;

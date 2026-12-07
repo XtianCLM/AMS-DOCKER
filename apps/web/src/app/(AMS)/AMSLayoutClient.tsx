@@ -79,6 +79,7 @@ import {
 import BranchSettings from "./Settings/Branches";
 import CompanySettings from "./Settings/Companies";
 import { printReactivationForm } from "../print/reactivation-form/printReactivationForm";
+import DeclareAssemblyModal from "@/components/modal/DeclareAssemblyModal";
 
 enum SettingsTab {
   User = "user",
@@ -212,6 +213,12 @@ export default function AMSLayoutClient({
     searchAgent,
     setSearchAgent,
   ] = useState("");
+
+
+  const [
+    openDeclareAssembly,
+    setOpenDeclareAssembly,
+  ] = useState(false);
 
   const [
     selectedAgent,
@@ -1186,23 +1193,34 @@ export default function AMSLayoutClient({
               shadow-md
             `}
           >
-            <Sidebar
-              isOpen={
-                openSidebar
-              }
-              onToggle={() =>
-                setOpenSidebar(
-                  (prev) =>
-                    !prev
-                )
-              }
-            />
+          <Sidebar
+            isOpen={openSidebar}
+            onToggle={() =>
+              setOpenSidebar((prev) => !prev)
+            }
+            onDeclareAssembly={() =>
+              setOpenDeclareAssembly(true)
+            }
+          />
           </aside>
 
           <main className="flex-1 overflow-y-auto p-custom-8 bg-white">
             {children}
           </main>
         </div>
+
+        {/* ==========================================
+            DECLARE ASSEMBLY MODAL
+        ========================================== */}
+
+        {openDeclareAssembly && (
+          <DeclareAssemblyModal
+            onClose={() =>
+              setOpenDeclareAssembly(false)
+            }
+          />
+        )}
+
   {register && (
           <MainModal size="md" onClose={handleCloseRegistration}>
             <div

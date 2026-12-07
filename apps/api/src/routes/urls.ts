@@ -18,6 +18,7 @@ import bodDashboardRoutes from "../modules/BodDashboard/bodDashboard.routes";
 import creditsRoutes from "../modules/creditReleasing/creditReleasing.routes";
 import leaderboardRoutes from "../modules/leaderBoard/leader.routes";
 import smsWebhookRoutes from "../services/sms/sms-webhook.routes";
+import assemblyRoutes from "../modules/assembly/assembly.routes";
 
 const router = Router();
 
@@ -38,6 +39,7 @@ router.use("/bod-dashboard",bodDashboardRoutes);
 router.use("/agent-credits",creditsRoutes);
 router.use("/leaderboard",leaderboardRoutes);
 router.use("/webhooks", smsWebhookRoutes);
+router.use("/assembly", assemblyRoutes);
 router.use(errorMiddleware);
 
 export default router;
