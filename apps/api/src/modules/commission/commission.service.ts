@@ -742,6 +742,9 @@ export const createCommissionScan =
             receiverLevel:
               scanData.agent.level,
 
+            paymentStatus:
+              "PAID",
+
             remarks:
               payoutChannel === "GCASH"
                     ? "Direct commission payout pending"
