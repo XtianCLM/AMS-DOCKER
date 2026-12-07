@@ -3554,83 +3554,68 @@ export const getBodDashboardLocationPerformance =
     // BUILD PERFORMANCE RANKINGS
     // =================================================
 
-    const rankings:
-      DashboardLocationPerformanceItem[] =
+    const rankings: DashboardLocationPerformanceItem[] =
+      Array.from(groups.values())
 
-        Array.from(groups.values())
+        .sort((first, second) => {
 
-          .sort((first, second) => {
+          // =============================================
+          // PRIMARY RANKING: TOTAL LOAN COUNT
+          // =============================================
 
-            // Primary ranking: Loan value
-
-            if (
-              second.totalLoanAmount !==
-              first.totalLoanAmount
-            ) {
-              return (
-                second.totalLoanAmount -
-                first.totalLoanAmount
-              );
-            }
-
-
-            // Secondary ranking: Loan count
-
-            if (
-              second.totalLoans !==
-              first.totalLoans
-            ) {
-              return (
-                second.totalLoans -
-                first.totalLoans
-              );
-            }
-
-
-            // Final ranking: Alphabetical
-
+          if (
+            second.totalLoans !==
+            first.totalLoans
+          ) {
             return (
-              first.name.localeCompare(second.name) ||
-              first.id.localeCompare(second.id)
+              second.totalLoans -
+              first.totalLoans
             );
-          })
+          }
 
-          .map((group, index) => ({
+          // =============================================
+          // TIE BREAKER: ALPHABETICAL ORDER
+          // =============================================
 
-            rank: index + 1,
+          return (
+            first.name.localeCompare(second.name) ||
+            first.id.localeCompare(second.id)
+          );
+        })
 
-            id: group.id,
+        .map((group, index) => ({
 
-            code: group.code,
+          rank: index + 1,
 
-            name: group.name,
+          id: group.id,
 
-            totalAgents:
-              group.agentIds.size,
+          code: group.code,
 
-            productiveAgents:
-              group.productiveAgentIds.size,
+          name: group.name,
 
-            totalLoans:
-              group.totalLoans,
+          totalAgents:
+            group.agentIds.size,
 
-            totalLoanAmount:
-              roundMoney(group.totalLoanAmount),
+          productiveAgents:
+            group.productiveAgentIds.size,
 
-            totalCommission:
-              roundMoney(group.totalCommission),
+          totalLoans:
+            group.totalLoans,
 
-            averageLoanAmount:
-              group.totalLoans > 0
+          totalLoanAmount:
+            roundMoney(group.totalLoanAmount),
 
-                ? roundMoney(
-                    group.totalLoanAmount /
-                    group.totalLoans
-                  )
+          totalCommission:
+            roundMoney(group.totalCommission),
 
-                : 0,
-          }));
-
+          averageLoanAmount:
+            group.totalLoans > 0
+              ? roundMoney(
+                  group.totalLoanAmount /
+                  group.totalLoans
+                )
+              : 0,
+        }));
 
     // =================================================
     // RESPONSE
